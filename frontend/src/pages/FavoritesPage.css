@@ -1,0 +1,233 @@
+/* Favorites Page Layout */
+.favorites-page {
+  min-height: 100vh;
+  background-color: #f9fafb;
+}
+
+/* Header Section */
+.favorites-header {
+  background: linear-gradient(135deg, #22c35d 0%, #16a34a 100%);
+  padding: 48px 24px;
+  color: white;
+}
+
+.favorites-header-content {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.favorites-title {
+  font-size: 32px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.favorites-icon {
+  font-size: 36px;
+}
+
+.favorites-subtitle {
+  font-size: 16px;
+  opacity: 0.95;
+}
+
+/* Main Content */
+.favorites-content {
+  padding: 40px 24px;
+}
+
+.favorites-container {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* No Favorites State */
+.no-favorites {
+  background: white;
+  border-radius: 16px;
+  padding: 80px 40px;
+  text-align: center;
+  border: 2px dashed #d1d5db;
+}
+
+.no-favorites-icon {
+  font-size: 64px;
+  margin-bottom: 24px;
+  opacity: 0.5;
+}
+
+.no-favorites-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #1f2937;
+  margin-bottom: 12px;
+}
+
+.no-favorites-text {
+  font-size: 16px;
+  color: #6b7280;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+/* Favorites Grid */
+.favorites-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 24px;
+}
+
+/* Favorite Card */
+.favorite-card {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  overflow: hidden;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+}
+
+.favorite-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+  border-color: #22c35d;
+}
+
+/* Card Header */
+.favorite-card-header {
+  padding: 20px 20px 0 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.favorite-badge {
+  display: inline-block;
+  background-color: #22c35d;
+  color: white;
+  padding: 6px 18px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.favorite-heart-icon {
+  font-size: 24px;
+  color: #ef4444;
+}
+
+/* Card Body */
+.favorite-card-body {
+  padding: 16px 20px;
+  flex: 1;
+}
+
+.favorite-route-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f2937;
+  margin-bottom: 12px;
+}
+
+.favorite-distance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.distance-icon {
+  font-size: 16px;
+  color: #9ca3af;
+}
+
+/* Card Footer */
+.favorite-card-footer {
+  padding: 16px 20px;
+  border-top: 1px solid #e5e7eb;
+  background-color: #f9fafb;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.favorite-fare-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.fare-label {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.fare-price {
+  font-size: 18px;
+  font-weight: 700;
+  color: #16a34a;
+}
+
+/* Remove Button */
+.remove-favorite-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 16px;
+  background-color: white;
+  border: 1px solid #ef4444;
+  border-radius: 8px;
+  color: #ef4444;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.remove-favorite-btn:hover {
+  background-color: #ef4444;
+  color: white;
+}
+
+.remove-icon {
+  font-size: 18px;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .favorites-title {
+    font-size: 24px;
+  }
+
+  .favorites-icon {
+    font-size: 28px;
+  }
+
+  .favorites-subtitle {
+    font-size: 14px;
+  }
+
+  .no-favorites {
+    padding: 60px 24px;
+  }
+
+  .no-favorites-icon {
+    font-size: 48px;
+  }
+
+  .no-favorites-title {
+    font-size: 20px;
+  }
+
+  .favorites-grid {
+    grid-template-columns: 1fr;
+  }
+}
