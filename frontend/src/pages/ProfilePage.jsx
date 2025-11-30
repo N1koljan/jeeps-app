@@ -9,12 +9,12 @@ import {
   MdStar,
 } from "react-icons/md";
 import Navbar from "../components/layout/Navbar";
-import "./ProfilePage.css";
 
 const ProfilePage = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   // User data
   const [userData, setUserData] = useState({
@@ -44,31 +44,6 @@ const ProfilePage = () => {
   // Feedback history - empty by default
   const feedbackHistory = [];
 
-  // Sample data for testing (uncomment to see with data)
-  // const feedbackHistory = [
-  //   {
-  //     id: 1,
-  //     route: '9G - Colon to Basak',
-  //     comment: 'Clean jeepney, good driver!',
-  //     rating: 5,
-  //     date: '2025-01-15'
-  //   },
-  //   {
-  //     id: 2,
-  //     route: '62B - Pit-os - Talamban',
-  //     comment: 'On time but a bit crowded',
-  //     rating: 4,
-  //     date: '2025-01-13'
-  //   },
-  //   {
-  //     id: 3,
-  //     route: '',
-  //     comment: 'Very helpful conductor',
-  //     rating: 5,
-  //     date: '2025-01-13'
-  //   }
-  // ];
-
   const handleEditProfile = (e) => {
     e.preventDefault();
     setUserData({
@@ -85,52 +60,56 @@ const ProfilePage = () => {
   };
 
   const handleSaveSettings = () => {
-    // Save settings logic here
     setShowSettingsModal(false);
   };
 
   const handleLogout = () => {
-    // Logout logic here
+    setShowLogoutModal(false);
     console.log("Logging out...");
+    // Add your logout logic here
   };
 
   const renderStars = (rating) => {
     return Array.from({ length: 5 }, (_, index) => (
       <MdStar
         key={`star-${index}`}
-        className={index < rating ? "star-filled" : "star-empty"}
+        className={index < rating ? "text-green-500" : "text-gray-300"}
       />
     ));
   };
 
   return (
-    <div className="profile-page">
+    <div className="min-h-screen bg-gray-50">
       <Navbar />
 
       {/* Header Section */}
-      <div className="profile-header">
-        <div className="profile-header-content">
-          <h1 className="profile-title">
-            <span className="profile-icon">👤</span> My Profile
+      <div className="bg-gradient-to-br from-green-500 to-green-600 px-6 py-12 text-white">
+        <div className="max-w-7xl mx-auto">
+          <h1 className="text-3xl md:text-4xl font-bold mb-3 flex items-center gap-3">
+            <span className="text-4xl">👤</span> My Profile
           </h1>
-          <p className="profile-subtitle">
+          <p className="text-base opacity-95">
             Manage your account and preferences
           </p>
         </div>
       </div>
 
       {/* Main Content */}
-      <div className="profile-content">
-        <div className="profile-container">
+      <div className="px-6 py-10">
+        <div className="max-w-4xl mx-auto">
           {/* User Card */}
-          <div className="user-card">
-            <div className="user-avatar">{userData.initials}</div>
-            <div className="user-info">
-              <h2 className="user-name">{userData.name}</h2>
-              <p className="user-email">{userData.email}</p>
+          <div className="bg-white rounded-xl p-8 mb-6 flex flex-col md:flex-row items-center gap-6 border border-gray-200">
+            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-green-500 to-green-600 text-white flex items-center justify-center text-3xl font-bold flex-shrink-0">
+              {userData.initials}
+            </div>
+            <div className="flex-1 text-center md:text-left">
+              <h2 className="text-2xl font-bold text-gray-900 mb-1">
+                {userData.name}
+              </h2>
+              <p className="text-sm text-gray-600">{userData.email}</p>
             </div>
             <button
-              className="edit-profile-btn"
+              className="flex items-center gap-2 px-5 py-2.5 bg-white border border-gray-300 rounded-lg text-gray-700 text-sm font-semibold hover:bg-gray-50 hover:border-green-500 hover:text-green-600 transition-all w-full md:w-auto justify-center"
               onClick={() => {
                 setEditForm({ name: userData.name, email: userData.email });
                 setShowEditModal(true);
@@ -140,53 +119,62 @@ const ProfilePage = () => {
             </button>
           </div>
 
-          <div className="profile-grid">
+          {/* Profile Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             {/* Account Settings Section */}
-            <div className="profile-section">
-              <h3 className="section-title">Account Settings</h3>
-              <div className="settings-list">
+            <div className="bg-white rounded-xl p-6 border border-gray-200">
+              <h3 className="text-lg font-bold text-gray-900 mb-4">
+                Account Settings
+              </h3>
+              <div className="flex flex-col gap-2">
                 <button
-                  className="setting-item"
+                  className="flex items-center justify-between p-4 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 hover:border-green-500 transition-all w-full text-left"
                   onClick={() => setShowSettingsModal(true)}
                 >
-                  <div className="setting-item-left">
-                    <MdSettings className="setting-icon" />
+                  <div className="flex items-center gap-3 text-sm font-semibold text-gray-700">
+                    <MdSettings className="text-xl text-gray-600" />
                     <span>Settings</span>
                   </div>
-                  <MdChevronRight className="chevron-icon" />
+                  <MdChevronRight className="text-xl text-gray-400" />
                 </button>
                 <button
-                  className="setting-item"
+                  className="flex items-center justify-between p-4 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 hover:border-green-500 transition-all w-full text-left"
                   onClick={() => setShowFeedbackModal(true)}
                 >
-                  <div className="setting-item-left">
-                    <MdFeedback className="setting-icon" />
+                  <div className="flex items-center gap-3 text-sm font-semibold text-gray-700">
+                    <MdFeedback className="text-xl text-gray-600" />
                     <span>My Feedback</span>
                   </div>
-                  <MdChevronRight className="chevron-icon" />
+                  <MdChevronRight className="text-xl text-gray-400" />
                 </button>
               </div>
             </div>
 
             {/* Activity Section */}
-            <div className="profile-section">
-              <h3 className="section-title">Activity</h3>
-              <div className="activity-list">
-                <div className="activity-item">
-                  <span className="activity-label">Favorite Routes</span>
-                  <span className="activity-value">
+            <div className="bg-white rounded-xl p-6 border border-gray-200">
+              <h3 className="text-lg font-bold text-gray-900 mb-4">Activity</h3>
+              <div className="flex flex-col gap-4">
+                <div className="flex justify-between items-center py-3 border-b border-gray-200">
+                  <span className="text-sm text-gray-600 font-medium">
+                    Favorite Routes
+                  </span>
+                  <span className="text-xl font-bold text-green-600">
                     {activityData.favoriteRoutes}
                   </span>
                 </div>
-                <div className="activity-item">
-                  <span className="activity-label">Reviews Given</span>
-                  <span className="activity-value">
+                <div className="flex justify-between items-center py-3 border-b border-gray-200">
+                  <span className="text-sm text-gray-600 font-medium">
+                    Reviews Given
+                  </span>
+                  <span className="text-xl font-bold text-green-600">
                     {activityData.reviewsGiven}
                   </span>
                 </div>
-                <div className="activity-item">
-                  <span className="activity-label">Routes Searched</span>
-                  <span className="activity-value">
+                <div className="flex justify-between items-center py-3">
+                  <span className="text-sm text-gray-600 font-medium">
+                    Routes Searched
+                  </span>
+                  <span className="text-xl font-bold text-green-600">
                     {activityData.routesSearched}
                   </span>
                 </div>
@@ -194,49 +182,93 @@ const ProfilePage = () => {
             </div>
           </div>
 
-          {/* Logout Button */}
-          <button className="logout-btn" onClick={handleLogout}>
-            <MdLogout /> Log Out
-          </button>
+          {/* Logout Button - Centered with max width */}
+          <div className="flex justify-center">
+            <button
+              className="flex items-center justify-center gap-2 py-3.5 px-8 bg-white border border-red-500 rounded-lg text-red-500 text-base font-semibold hover:bg-red-500 hover:text-white transition-all max-w-xs w-full"
+              onClick={() => setShowLogoutModal(true)}
+            >
+              <MdLogout /> Log Out
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Logout Confirmation Modal */}
+      {showLogoutModal && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-5"
+          onClick={() => setShowLogoutModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-md shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 text-center">
+              <div className="mb-4 flex justify-center">
+                <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center">
+                  <MdLogout className="text-3xl text-red-500" />
+                </div>
+              </div>
+              <h2 className="text-xl font-bold text-gray-900 mb-2">
+                Log Out?
+              </h2>
+              <p className="text-sm text-gray-600 mb-6">
+                Are you sure you want to log out of your account?
+              </p>
+              <div className="flex gap-3">
+                <button
+                  className="flex-1 py-3 px-6 bg-white border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
+                  onClick={() => setShowLogoutModal(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="flex-1 py-3 px-6 bg-red-500 rounded-lg text-sm font-semibold text-white hover:bg-red-600 transition-all"
+                  onClick={handleLogout}
+                >
+                  Log Out
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Edit Profile Modal */}
       {showEditModal && (
         <div
-          className="modal-overlay"
+          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-5"
           onClick={() => setShowEditModal(false)}
-          onKeyDown={(e) => e.key === "Escape" && setShowEditModal(false)}
-          role="presentation"
         >
           <div
-            className="modal-content"
+            className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="edit-profile-title"
           >
-            <div className="modal-header">
+            <div className="flex justify-between items-start p-6 border-b border-gray-200">
               <div>
-                <h2 id="edit-profile-title" className="modal-title">
+                <h2 className="text-xl font-bold text-gray-900 mb-1">
                   Edit Profile
                 </h2>
-                <p className="modal-subtitle">
+                <p className="text-sm text-gray-600">
                   Update your profile information
                 </p>
               </div>
               <button
-                type="button"
-                className="modal-close"
+                className="text-gray-600 hover:text-gray-900 text-2xl transition-colors"
                 onClick={() => setShowEditModal(false)}
-                aria-label="Close modal"
               >
                 <MdClose />
               </button>
             </div>
-            <form onSubmit={handleEditProfile} className="modal-form">
-              <div className="form-group">
-                <label htmlFor="edit-name">Full Name</label>
+            <form onSubmit={handleEditProfile} className="p-6">
+              <div className="mb-5">
+                <label
+                  htmlFor="edit-name"
+                  className="block text-sm font-semibold text-gray-700 mb-2"
+                >
+                  Full Name
+                </label>
                 <input
                   id="edit-name"
                   type="text"
@@ -245,10 +277,16 @@ const ProfilePage = () => {
                     setEditForm({ ...editForm, name: e.target.value })
                   }
                   required
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 transition-all"
                 />
               </div>
-              <div className="form-group">
-                <label htmlFor="edit-email">Email</label>
+              <div className="mb-5">
+                <label
+                  htmlFor="edit-email"
+                  className="block text-sm font-semibold text-gray-700 mb-2"
+                >
+                  Email
+                </label>
                 <input
                   id="edit-email"
                   type="email"
@@ -257,17 +295,21 @@ const ProfilePage = () => {
                     setEditForm({ ...editForm, email: e.target.value })
                   }
                   required
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 transition-all"
                 />
               </div>
-              <div className="modal-actions">
+              <div className="flex gap-3">
                 <button
                   type="button"
-                  className="btn-cancel"
+                  className="flex-1 py-3 px-6 bg-white border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
                   onClick={() => setShowEditModal(false)}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn-save">
+                <button
+                  type="submit"
+                  className="flex-1 py-3 px-6 bg-green-500 rounded-lg text-sm font-semibold text-white hover:bg-green-600 transition-all"
+                >
                   Save Changes
                 </button>
               </div>
@@ -279,47 +321,41 @@ const ProfilePage = () => {
       {/* Settings Modal */}
       {showSettingsModal && (
         <div
-          className="modal-overlay"
+          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-5"
           onClick={() => setShowSettingsModal(false)}
-          onKeyDown={(e) => e.key === "Escape" && setShowSettingsModal(false)}
-          role="presentation"
         >
           <div
-            className="modal-content"
+            className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="settings-title"
           >
-            <div className="modal-header">
+            <div className="flex justify-between items-start p-6 border-b border-gray-200">
               <div>
-                <h2 id="settings-title" className="modal-title">
+                <h2 className="text-xl font-bold text-gray-900 mb-1">
                   Settings
                 </h2>
-                <p className="modal-subtitle">Manage your app preferences</p>
+                <p className="text-sm text-gray-600">
+                  Manage your app preferences
+                </p>
               </div>
               <button
-                type="button"
-                className="modal-close"
+                className="text-gray-600 hover:text-gray-900 text-2xl transition-colors"
                 onClick={() => setShowSettingsModal(false)}
-                aria-label="Close modal"
               >
                 <MdClose />
               </button>
             </div>
-            <div className="settings-content">
-              <div className="setting-toggle">
+            <div className="p-6 flex flex-col gap-5">
+              <div className="flex justify-between items-center pb-5 border-b border-gray-200">
                 <div>
-                  <h4 id="push-notifications-label">Push Notifications</h4>
-                  <p>Receive route updates and alerts</p>
+                  <h4 className="text-base font-semibold text-gray-900 mb-1">
+                    Push Notifications
+                  </h4>
+                  <p className="text-sm text-gray-600">
+                    Receive route updates and alerts
+                  </p>
                 </div>
-                <label
-                  className="toggle-switch"
-                  htmlFor="push-notifications"
-                  aria-labelledby="push-notifications-label"
-                >
+                <label className="relative inline-block w-12 h-7">
                   <input
-                    id="push-notifications"
                     type="checkbox"
                     checked={settings.pushNotifications}
                     onChange={(e) =>
@@ -328,40 +364,42 @@ const ProfilePage = () => {
                         pushNotifications: e.target.checked,
                       })
                     }
+                    className="opacity-0 w-0 h-0 peer"
                   />
-                  <span className="toggle-slider"></span>
+                  <span className="absolute cursor-pointer inset-0 bg-gray-300 rounded-full transition-all peer-checked:bg-green-500 before:content-[''] before:absolute before:h-5 before:w-5 before:left-1 before:bottom-1 before:bg-white before:rounded-full before:transition-all peer-checked:before:translate-x-5"></span>
                 </label>
               </div>
-              <div className="setting-toggle">
+              <div className="flex justify-between items-center">
                 <div>
-                  <h4 id="dark-mode-label">Dark Mode</h4>
-                  <p>Toggle dark theme</p>
+                  <h4 className="text-base font-semibold text-gray-900 mb-1">
+                    Dark Mode
+                  </h4>
+                  <p className="text-sm text-gray-600">Toggle dark theme</p>
                 </div>
-                <label
-                  className="toggle-switch"
-                  htmlFor="dark-mode"
-                  aria-labelledby="dark-mode-label"
-                >
+                <label className="relative inline-block w-12 h-7">
                   <input
-                    id="dark-mode"
                     type="checkbox"
                     checked={settings.darkMode}
                     onChange={(e) =>
                       setSettings({ ...settings, darkMode: e.target.checked })
                     }
+                    className="opacity-0 w-0 h-0 peer"
                   />
-                  <span className="toggle-slider"></span>
+                  <span className="absolute cursor-pointer inset-0 bg-gray-300 rounded-full transition-all peer-checked:bg-green-500 before:content-[''] before:absolute before:h-5 before:w-5 before:left-1 before:bottom-1 before:bg-white before:rounded-full before:transition-all peer-checked:before:translate-x-5"></span>
                 </label>
               </div>
             </div>
-            <div className="modal-actions">
+            <div className="flex gap-3 px-6 pb-6">
               <button
-                className="btn-cancel"
+                className="flex-1 py-3 px-6 bg-white border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all"
                 onClick={() => setShowSettingsModal(false)}
               >
                 Cancel
               </button>
-              <button className="btn-save" onClick={handleSaveSettings}>
+              <button
+                className="flex-1 py-3 px-6 bg-green-500 rounded-lg text-sm font-semibold text-white hover:bg-green-600 transition-all"
+                onClick={handleSaveSettings}
+              >
                 Save Settings
               </button>
             </div>
@@ -372,55 +410,59 @@ const ProfilePage = () => {
       {/* Feedback History Modal */}
       {showFeedbackModal && (
         <div
-          className="modal-overlay"
+          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-5"
           onClick={() => setShowFeedbackModal(false)}
-          onKeyDown={(e) => e.key === "Escape" && setShowFeedbackModal(false)}
-          role="presentation"
         >
           <div
-            className="modal-content modal-large"
+            className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="feedback-title"
           >
-            <div className="modal-header">
+            <div className="flex justify-between items-start p-6 border-b border-gray-200">
               <div>
-                <h2 id="feedback-title" className="modal-title">
+                <h2 className="text-xl font-bold text-gray-900 mb-1">
                   My Feedback History
                 </h2>
-                <p className="modal-subtitle">
+                <p className="text-sm text-gray-600">
                   Reviews and feedback you've submitted
                 </p>
               </div>
               <button
-                type="button"
-                className="modal-close"
+                className="text-gray-600 hover:text-gray-900 text-2xl transition-colors"
                 onClick={() => setShowFeedbackModal(false)}
-                aria-label="Close modal"
               >
                 <MdClose />
               </button>
             </div>
-            <div className="feedback-list">
+            <div className="p-6 flex flex-col gap-4 min-h-[200px]">
               {feedbackHistory.length === 0 ? (
-                <div className="no-feedback">
-                  <p className="no-feedback-text">No feedback yet</p>
-                  <p className="no-feedback-subtext">
+                <div className="flex flex-col items-center justify-center py-15 text-center">
+                  <p className="text-base font-semibold text-gray-600 mb-2">
+                    No feedback yet
+                  </p>
+                  <p className="text-sm text-gray-400">
                     Your reviews and feedback will appear here
                   </p>
                 </div>
               ) : (
                 <>
                   {feedbackHistory.map((feedback) => (
-                    <div key={feedback.id} className="feedback-item">
+                    <div
+                      key={feedback.id}
+                      className="p-4 bg-gray-50 rounded-lg border border-gray-200"
+                    >
                       {feedback.route && (
-                        <h4 className="feedback-route">{feedback.route}</h4>
+                        <h4 className="text-base font-bold text-gray-900 mb-2">
+                          {feedback.route}
+                        </h4>
                       )}
-                      <p className="feedback-comment">{feedback.comment}</p>
-                      <div className="feedback-footer">
-                        <span className="feedback-date">{feedback.date}</span>
-                        <div className="feedback-rating">
+                      <p className="text-sm text-gray-700 mb-3">
+                        {feedback.comment}
+                      </p>
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs text-gray-600">
+                          {feedback.date}
+                        </span>
+                        <div className="flex gap-0.5">
                           {renderStars(feedback.rating)}
                         </div>
                       </div>
