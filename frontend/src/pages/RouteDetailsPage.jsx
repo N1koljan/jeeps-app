@@ -1,0 +1,861 @@
+import { useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { ArrowLeft, MapPin, Star, Heart, MessageSquare, Clock, Maximize2 } from "lucide-react";
+import Navbar from "../components/layout/Navbar";
+
+const routeDetails = {
+  "01C": {
+    stops: ["University of San Carlos South Campus", "J Alcantara", "Metro Colon", "Leon Kilat ST", "Colonnade Supermarket", "Gaisano Main", "University of Visayas", "Colon Obelisk", "MJ Cuenco Ave", "Tiburcio", "Padilla St.", "B Benidicto St.", "General Maxilom Ave St.", "Pier 3", "Pier 4"],
+    schedule: "5:00 AM - 9:00 PM",
+    distance: "5.2 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "01K": {
+     stops: ["V Urgello", "Sacred Heart Hospital", "Southwestern University", "Elizabeth Mall", "Leon Kilat St.", "Colon", "Metro Gaisano", "Colonnade Supermarket", "University of Visayas", "Gaisano Main", "Brgy Parian", "Zulueta St.", "MJ Cuenco Ave", "National Statistic Office NSO", "General Maxilom Ave", "A Soriano Ave.", "SM City Cebu", "North Bus Terminal", "Cebu Doctors University", "CICC", "Parkmall"],
+     schedule: "5:00 AM - 10:30 PM",
+     distance: "6.8 km",
+     rating: 5.0,
+     reviews: [],
+     travelTime: "30-35 minutes"
+  },
+  "02B": {
+      stops: ["A. Bonifacio St", "Cebu South Bus Terminal CSBT", "Elizabeth Mall", "Leon Kilat St", "Metro Colon", "Colonnade Supermarket", "Gaisano Main", "University of Visayas", "P. Burgos St", "Legazpi Exit", "Pier 1", "Pier 2", "Pier 3"],
+      schedule: "4:30 AM - 10:00 PM",
+      distance: "5.5 km",
+      rating: 5.0,
+      reviews: [],
+      travelTime: "30-35 minutes"
+    },
+  "03A": {
+      stops: ["F Cababug St", "Skyes Asia", "Citi Park", "Sorroso International Hotel", "Castle Peak Hotel", "Pope John Paul II Ave", "PLDT", "Camelita Monastery", "St Joseph Parish", "The Persimmon", "Hopodromo", "Carreta Cemetery", "Imus Ave", "Museo Sugbo", "Cebu Technology University", "Vicente Gullas St", "Dionsio Jakosalem St", "Legaspi St", "Progreso St", "Carbon Public Market"],
+      schedule: "5:00 AM - 9:30 PM",
+      distance: "6.0 km",
+      rating: 5.0,
+      reviews: [],
+      travelTime: "20-25 minutes"
+  },
+"03B": {
+    stops: ["Sinudlan St", "St Parish St", "The Persimmon", "Hopodromo", "Carreta Cemetery", "University of San Carlos North Campus", "Fooda Saversmart", "Horizon 101", "Mango Square Mall", "Fuente Osmenia Circle", "Crown Regency Suites", "Abellan Sports Center", "Social Security System SSS", "GV Tower Hotel", "Metro Colon"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "6.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "03L": {
+    stops: ["P Cabantan", "Waterfront Hotel", "San Carlos Seminar Complex", "PLDT", "Camelita Monastary", "St Joseph Parish", "The Persimmon", "Hopodromo", "Carreta Cemetery", "Imus Ave", "Museo Sugbo", "Cplis", "Tiburcio Padilla St", "Commission on Audit COA", "Cebu Technology University", "Vicente Gullas St", "Dionsio Jakosalem St", "Legaspi St", "Progreso St", "Carbon Public Market"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "6.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "03Q": {
+    stops: ["Ayala Center Cebu", "Landers Supermarket", "Juan Luna Ave", "SM City Cebu"],
+    schedule: "6:00 AM - 9:00 PM",
+    distance: "5.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "04B": {
+    stops: ["Stephenson St", "Salinas Drive", "Jy Square Mall", "Sudlon", "The Church of Christ of Latter Day Saints Temple", "Lahug Brgy Hall", "University of Philippines", "Gorordo Ave", "Escario Central Mall", "Cebu Provincial Capitol", "Cebu Doctors University", "Fuente Osmenia Circle", "Robinsons Place", "Crown Regency Hotel", "Abellana Sports Complex", "University of San Carlos Main Campus", "Colonnade Supermarket", "Legazpi St", "Cebu Metropolitan Cathedral", "Sto Nino Brgy Hall", "Osmenia Blvd", "Metropolitan Cebu Water District", "La Nueva", "Cebu City Hall", "Carbon Public Market"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "7.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+"04H": {
+    stops: ["Busay", "Marco Polo Hotel", "Jy Square Mall", "Sudlon", "The Church of Christ of Latter Day Saints Temple", "Lahug Brgy Hall", "University of Philippines", "Harold Hotel", "Escario Central Hotel", "Cebu Provincial Capitol", "Cebu Doctors University Hospital", "Fuente Osmenia Circle", "Robinsons Place", "Crown Regency Hotel", "Abellana Sports Complex", "University of Cebu", "Panganiban St", "Katipunan Lumber", "Carbon Public Market"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "7.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "04I": {
+    stops: ["Busay", "Cebu Veterance Drive", "Marco Polo Hotel", "Sudlon", "The Church of Christ of Latter Day Saints Temple", "Lahug Brgy Hall", "University of Philippines", "Harold Hotel", "Escario Central Hotel", "Cebu Provincial Capitol", "Cebu Doctors University Hospital", "Robinsons Place", "Crown Regency Hotel", "Abellana Sports Complex","Social Security System", "GV Tower Hotel", "University of Cebu", "Panganiban St", "Katipunan Lumber", "Progreso St", "Carbon Public Market"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "7.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "04L": {
+    stops: ["Lahug", "Jy Square Mall", "Sudlon", "The Church of Christ of Latter Day Saints Temple", "Lahug Brgy Hall", "University of Philippines", "Gorordo Ave", "Golden Peak Hotel", "Kuya J's Restaurant", "Cebu Parklane Hotel", "Pag-ibig Fund Cebu Office", "Standard Chartered Bank", "Insular Life Cebu Business Center", "Keppel Tower Cebu Business Park", "Pope John Paul II Ave", "PLDT", "Camilita Monastery", "St Joseph Parish", "SM City Cebu"],
+    schedule: "5:30 AM - 9:00 PM",
+    distance: "6.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "04M": {
+    stops: ["Jy Square Mall", "Salinas Drive", "University of Southern Philippines", "IT Park", "Water Front Hotel", "Ayala Public Utility Vehicle Terminal"],
+    schedule: "5:30 AM - 9:00 PM",
+    distance: "5.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+"06B": {
+    stops: ["Guadalupe Church", "Fooda Guadalupe", "Professional Regulations Commission PRC", "Cebu Provincial Capitol", "Cebu Doctors University Hospital", "Robinsons Place", "Crown Regency Hotel", "Abellana Sports Complex", "Social Security System SSS", "GV Tower Hotel", "Metro Colon", "Magallanes St", "Cebu City Hall", "La Nueva", "Osmenia Blvd"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "6.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "06C": {
+    stops: ["Guadalupe Church", "Fooda Guadalupe", "Professional Regulations Commission PRC", "Vicente Sotto Hospital", "Robinsons Place", "Crown Regency Hotel", "Abellana Sports Complex", "Social Security System SSS", "Metro Colon", "Plaridel St", "Carbon Public Market", "Cebu City Hall", "La Nueva", "Metropolitan Cebu Water District", "Osmenia Blvd"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "6.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "06G": {
+    stops: ["Guadalupe Church", "Fooda Guadalupe", "Professional Regulations Commission PRC", "Securities and Exchange Commission SEC", "Calamba Cemetery", "University of San Carlos South Campus", "J Alcantara", "Tres de Abril St", "Miller Hospital", "Carlock St", "Pasil Fish Market", "Don Carlos Gothong High School", "Carlock St", "R Padilla St"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "5.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "06H": {
+    stops: ["Guadalupe Church", "Fooda Guadalupe", "Professional Regulations Commission PRC", "Cebu Provincial Capitol", "Golden Peak Hotel", "Kuya J's Restaurant", "Ayala Center Cebu", "Keppel Tower Cebu Business Park", "Pope John Paul II Ave", "PLDT", "Camilita Monastery", "St Joseph Parish", "Cebu Daily News", "SM City Cebu"],
+    schedule: "5:30 AM - 9:30 PM",
+    distance: "7.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+"07B": {
+    stops: ["Court of Appeals", "R Arcenas St", "Good Shepherd St", "Jose Fortichi St", "Cebu Provincial Capitol", "Cebu Doctors University Hospital", "Robinsons Place", "Crown Regency Hotel", "Abellana Sports Complex", "Social Security System SSS", "GV Tower Hotel", "Metro Colon", "Progreso St", "Carbon Public Market"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "6.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "08F": {
+    stops: ["Alumnos", "Tagunol St", "C Padilla St", "Carlock St", "Spolarium St", "Leon Kilat St", "Magallanes St", "P Burgos St", "Legaspi Extn", "Sergio Osmenia Jr Blvd", "Benidicto St", "JC Veyra St", "SM City Cebu"],
+    schedule: "5:30 AM - 9:00 PM",
+    distance: "5.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "08G": {
+    stops: ["Alumnos", "Tagunol St", "C Padilla St", "Carlock St", "Spolarium St", "Leon Kilat St", "Metro Colon", "Metro Colonnade", "Gaisano Main", "University of Visayas", "Colon Obelisk", "MJ Cuenco Ave"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "4.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "09C": {
+    stops: ["Quiot", "Southwestern University Basak Campus", "Don Vicente Rama Memorial National High School", "Shopwise", "Mambaling Flyover", "Cebu Institute of Technology University CITU", "Salazar Colleges", "Cebu City Medical Center", "Cebu South Bus Terminal CSBT", "University of San Jose Recoletos", "Sikatuna St", "Colon Obelisk"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "8.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "09F": {
+    stops: ["Quiot", "Southwestern University Basak Campus", "Don Vicente Rama Memorial National High School", "Shopwise", "Mambaling Flyover", "Cebu Institute of Technology University CITU", "Salazar Colleges", "Cebu City Medical Center", "Cebu South Bus Terminal CSBT", "University of San Carlos Main Campus", "Gaisano Main", "University of Visayas", "Zulueta St", "MJ Cuenco St", "Cebu Technological University CTU", "Legazpi St", "Cebu Metropolitan Cathedral"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "7.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "09G": {
+    stops: ["Quiot", "Southwestern University Basak Campus", "Don Vicente Rama Memorial National High School", "Shopwise", "Mambaling Flyover", "C Padilla St", "R Padilla St", "Carlock St", "San Nicholas de Tolentino Parish Church", "Leon Kilat", "University of San Jose Recoletos", "Dionsio Jakosalem St", "Cebu City Hall", "La Nueva", "Metropolitan Cebu Water District", "Department of Foreign Affairs DFA", "Sto Nino Brgy Hall"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "8.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "10F": {
+    stops: ["Bulacao", "Pardo", "University of San Jose Recoletos Basak Campus", "Shopwise", "Mambaling Flyover", "Cebu Institute of Technology University CITU", "Salazar Colleges", "Cebu City Medical Center", "Cebu South Bus Terminal CSBT", "University of San Jose Recoletos", "Junquera St"],
+    schedule: "4:30 AM - 10:00 PM",
+    distance: "9.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "10G": {
+    stops: ["Pardo", "University of San Jose Recoletos Basak Campus", "Shopwise", "Mambaling Flyover", "C Padilla St", "R Padilla St", "Carlock St", "San Nicholas de Tolentino Parish Church", "Leon Kilat", "Dionsio Jakosalem St", "Cebu City Hall", "La Nueva", "Metropolitan Cebu Water District", "Osmenia Blvd", "Sto Nino Brgy Hall"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "5.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "10H": {
+    stops: ["Bulacao", "Pardo", "University of San Jose Recoletos Basak Campus", "Shopwise", "Mambaling Flyover", "Cebu Institute of Technology University CITU", "Salazar Colleges", "Cebu City Medical Center", "Cebu South Bus Terminal CSBT", "University of San Jose Recoletos", "Tiburcio Padilla St", "B Benidicto St", "General Maxilom Ave Ext", "White Gold House", "A Soriano Ave", "SM City Cebu", "F Cabahug St", ],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "10.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "10M": {
+    stops: ["Bulacao", "N. Bacalso Avenue", "Colon Street", "SM City Cebu", "Bulacao", "Pardo", "University of San Jose Recoletos Basak Campus", "Shopwise", "Mambaling Flyover", "Cebu Institute of Technology University CITU", "Salazar Colleges", "Cebu City Medical Center", "Cebu South Bus Terminal CSBT", "Elizabeth Mall", "Leon Kilat St", " Metro Colon", "Colonnade Supermarket", "Gaisano Main", "University of Visayas", "Colon Obelisk", "Zulueta St", "MJ Cuenco St", "National Statistics Office NSO", "Tiburcio Padilla St", "B Benedicto St", "General Maxilom Ave St", "SM City Cebu"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "10.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "11A": {
+    stops: ["Inayawan Church", "Rizal Avenue", "Tagunol St", "C Padilla St", "Carlock St", "Pasil Fish Market", "Spolarium St", "Magallanes St", "Dionsio Jakosalem St", "University of Visayas"],
+    schedule: "4:30 AM - 10:00 PM",
+    distance: "10.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "12D": {
+    stops: ["Punta Princesa", "Tisa Elementary School", "Tisa National High School", "Katipunan St", "Labangon Public Market", "Labangon Elementary School", "Tres de Abril St", "N Bacalso St", "PDLT", "Cebu City Medical Center", "Cebu South Bus Terminal CSBT", "University of San Jose Recoletos", "University of San Carlos Main Campus", "Gaisano Main", "University of Visayas", "Colon Obelisk", "Vicente Gullas St", "University of Southern Philippines Foundation", "F Urdaneta St"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "8.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "12G": {
+    stops: ["Punta Princesa", "Punta Princesa Elementary School", "Miller Hospital", "Cebu Institute of Technology University CITU", "Carlock St", "B Aranas St", "Taboan Public Market", "Lakandula St", "Spolarium St", "University of San Jose Recoletos", "Dionoso Jakosalem St", "Cebu City Hall", "La Nueva", "Legaspi Exit", "Pier 1", "Pier 2", "Pier 3", "Pier 4", "Pier 5", "SM City Cebu" ],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "9.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "12I": {
+    stops: ["Punta Princesa", "Tisa Elementary School", "Tisa", "Katipunan St", "Labangon Public Market", "Labangon Elementary School", "Tres de Abril St", "N Bacalso St", "PDLT", "Cebu City Medical Center", "Cebu South Bus Terminal CSBT", "University of San Jose Recoletos", "University of San Carlos Main Campus", "Gaisano Main", "University of Visayas", "Colon Obelisk", "Vicente Gullas St", "University of Southern Philippines Foundation", "P Burgos St", "Legazpi Exit", "Pier 1", "Pier 2", "Pier 3", "Pier 4", "Pier 5", "SM City Cebu"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "9.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "12L": {
+    stops: ["Punta Princesa", "Punta Princesa Elementary School", "Miller Hospital", "Labangon Public Market", "Labangon Elementary School", "Tres de Abril St", "N Bacalso St", "PDLT", "Cebu City Medical Center", "Cebu South Bus Terminal CSBT", "University of San Carlos Main Campus", "Calamba Cemetery", "Vicente Sotto Hospital", "Mango Square Mall", "Horizon 101", "Fooda Saversmart", "University of San Carlos North Campus", "Collegio de Immaculada Concepcion", "Ayala Center Cebu"],
+    schedule: "5:30 AM - 9:00 PM",
+    distance: "8.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+ "13B": {
+    stops: ["Tintay Jeepney Terminal", "Cebe Mary Immaculate College", "Talamban Elementary School", "Gaisano Grand Mall", "Aicila Suites Hotel", "University of San Carlos Talamban Campus", "Banilad Town Center", "Gaisano Country Mall", "University of Cebu Banilad Campus", "Paradise Village Road", "Cebu Country Club", "Samantabhadra Institute", "Waterfront Hotel", "P Cabantan", "Pag-ibig", "Standard Chartered Bank", "Insular Life Cebu Business Center", "Ayala Center Cebu", "Hotel Elizabeth Cebu", "Asilo De La Milagrosa", "Collegio de la Immaculada Concepcion", "Gen Echaves St", "Allison Inn", "Ramos Public Market", "LS Pension House", "University of San Jose Recoletos", "Gaisano Main", "University of Visayas", "Colon Obelisk", "Vicente Gullas St", "Dionsio Jakosalem St", "Legaspi St", "Progreso St", "Carbon Public Market"],
+    schedule: "4:30 AM - 10:00 PM",
+    distance: "12.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "13C": {
+        stops: ["Tintay Jeepney Terminal", "Cebu Mary Immaculate College", "Talamban Elementary School", "Gaisano Grand Mall", "Aicila Suites Hotel", "University of San Carlos Talamban Campus", "Banilad Town Center", "Gaisano Country Mall", "University of Cebu Banilad Campus", "Paradise Village Road", "Samantabhadra Institute", "Waterfront Hotel", "P Cabantan", "Pag-ibig", "Standard Chartered Bank", "Insular Life Cebu Business Center", "Ayala Center Cebu", "Hotel Elizabeth Cebu", "Asilo De La Milagrosa", "Collegio de la Immaculada Concepcion", "Gen Echaves St", "Sikatuna St", "Colon Obelisk", "University of Visayas", "Gaisano Main", "Colonnade Supermarket"],
+    schedule: "4:30 AM - 10:00 PM",
+    distance: "12.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "13H": {
+        stops: ["Pit-os", "Bacayan", "Smeag Sparta", "Pelish English School", "Gaisano Grand Mall", "Aicila Suites Hotel", "University of San Carlos Talamban Campus", "Cebu Home Builders Center", "Oftana Suites", "Allure Hotel and Suites", "Benidicto College", "The Orchard Cebu Hotel and Suites", "SM J Mall", "Mandaue City", "Andy Hotel", "A Del Rosario St", "Mandaue Public Market", "Colonnade Supermarket Mandaue", "Mandaue City Sports and Cultural Complex", "Bureau of Internal Revenue", "New Mandaue Public Market"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "11.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "14D": {
+    stops: ["Ayala Center Cebu", "Quest Hotel Cebu", "Harolds Hotel Cebu", "Escario Central Mall", "Cebu Provincial Capitol", "Cebu Doctors University", "Robinsons Place", "Cebu Institute of Medicine", "University of San Carlos Main Campus", "Gaisano Main", "University of Visayas", "Colon Obelisk", "Vicente Gullas St", "Dionsio Jakosalem St", "Legazpi St"],
+    schedule: "5:30 AM - 9:30 PM",
+    distance: "4.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "17B": {
+    stops: ["Apas", "Camp Lapu Lapu Elementary School", "PNP Training Center Field", "IT Park", "University of Southern Philippines", "Salinas Drive", "Lahug", "Jy Square Mall", "Sudlon", "The Church of Christ Latter Day Saints Temple", "Lahug Brgy Hall", "University of Philippines", "Harold Hotel", "Escario Central Hotel", "Cebu Provincial Capitol", "Cebu Doctors University Hospital", "Robinsons Place", "Crown Regency Hotel", "Abellana Sports Complex","Social Security System", "GV Tower Hotel", "Metro Colon", "University of San Jose Recoletos", "Magallanes St", "Progreso St", "Carbon Public Market"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "7.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "17C": {
+    stops: ["Apas", "Camp Lapu Lapu Elementary School", "PNP Training Center Field", "IT Park", "University of Southern Philippines", "Salinas Drive", "Lahug", "Jy Square Mall", "Sudlon", "The Church of Christ Latter Day Saints Temple", "Lahug Brgy Hall", "University of Philippines", "Gorordo Ave", "Golden Peak Hotel", "Royal Concourse Gourmet Mall", "Asilo Milagrosa", "Collegio de la Immaculada Concepcion", "University of San Carlos North Campus", "Fooda Saversmart", "Horizon 101", "Mango Square Mall", "Robinsons Place", "Cebu Institute of Medicine", "Cofta Mouldings Corporation", "LS Pension House 1", "University of San Carlos Main Campus", "Sogo", "GV Tower Hotel", "University Of Cebu", "Panganiban St", "Katipunan Lumber", "University of San Jose Recoletos", "Progreso St", "Carbon Public Market"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "7.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "17D": {
+    stops: ["Apas", "Camp Lapu Lapu Elementary School", "PNP Training Center Field", "IT Park", "University of Southern Philippines", "Salinas Drive", "Lahug", "Jy Square Mall", "Sudlon", "The Church of Christ Latter Day Saints Temple", "Lahug Brgy Hall", "University of Philippines", "Harold Hotel", "Escario Central Hotel", "Cebu Provincial Capitol", "Cebu Doctors University Hospital", "Robinsons Place", "Crown Regency Hotel", "Abellana Sports Complex","Social Security System", "GV Tower Hotel", "University of Cebu", "Panganiban St", "Taboan Public Market", "Spolarium St", "University of San Jose Recoletos", "Progreso St", "Carbon Public Market"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "7.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "20A": {
+    stops: ["Ayala Center Cebu", "Cebu Business Park Waste Water Treatment Facility", "Mactan St", "The Persimmon", "St Joseph Parish", "Express Inn", "Microdata System and Management Inc", "Ginebra San Miguel Inc", "Kingdom Resources Corporation", "Subangdako Elementary School", "National Telecommunication Office", "Matimco Inc", "Macro Tires Goodyear Autocare", "Collegio de la Immaculada Concepcion", "Hall of Justice", "Cebu International Convention Center", "Mandaue Public Market", "Colonnade Supermarket Mandaue", "Mandaue City Sports and Cultural Complex", "Bureau of Internal Revenue", "New Mandaue Public Market", "Bureau of Immigration", "Mandaue City Hall", "Cortes General Hospital", "SB Cabahug AC Cortes Ave", "Matimco Inc", "Department of Foreign Affairs DFA", "Pacific Mall"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "8.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "21A": {
+    stops: ["Royal Oaks International School", "Kosmos Furniture Designs Philippines Inc", "Bridges Town Square", "Hotel Nenita", "Grand Arcade Building", "Mandaue Coliseum", "STI College", "Savemore", "J Centre", "Mandaue City", "Coca Cola Bottlers Philippines Inc", "Macro Tires Goodyear Autocare", "Matimco Inc", "National Telecommunication Office", "Cebu North Bus Terminal", "F Cabahug St", "SM City Cebu"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "8.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "22A": {
+    stops: ["CM Cabuhug", "A Mabini St", "Mandaue City Central School", "Mandaue City Hall", "Gaisano Grand Mall", "A Del Rosario St", "Collegio de la Immaculada Concepcion", "Macro Tires Goodyear Autocare", "Matimco Inc", "National Telecommunication Office", "Subangdako Elementary School", "Kingdom Resources Corporation", "Ginebra San Miguel Inc", "Microdata System and Management Inc", "Express Inn", "St Joseph Parish", "The Persimmon", "Hopodromo", "Carreta Cemetery", "Imus Ave", "Museo Sugbo", "Cpils", "Tiburcio Padilla St", "National Statistics Office NSO", "Commission on Audit COA", "P Burgos St"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "8.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "22D": {
+    stops: ["CM Cabuhug", "A Mabini St", "Mandaue City Central School", "Mandaue City Hall", "Gaisano Grand Mall", "A Del Rosario St", "Collegio de la Immaculada Concepcion", "Macro Tires Goodyear Autocare", "Matimco Inc", "National Telecommunication Office", "Subangdako Elementary School", "Kingdom Resources Corporation", "Ginebra San Miguel Inc", "Microdata System and Management Inc", "Express Inn", "St Joseph Parish", "The Persimmon", "Hopodromo", "Carreta Cemetery", "Imus Ave", "Museo Sugbo", "Cpils", "Tiburcio Padilla St", "National Statistics Office NSO", "Commission on Audit COA", "P Burgos St"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "8.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "22I": {
+    stops: ["New Mandaue Public Market", "Bureau of Immigration", "Mandaue City Hall Post Office", "Mandaue City Hall", "Gaisano Grand Mall", "A Del Rosarios St", "Collegio de la Immaculada Concepcion", "Coca Cola", "Mandaue City", "SM J MALL", "The Orchard Cebu Hotel and Suites", "Benedicto College", "Allure Hotel and Suites", "Oftana Suites", "Cebu Homes and Builders Center", "Banilad Town Center", "Gaisano Country Mall"],
+    schedule: "5:30 AM - 9:30 PM",
+    distance: "7.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+"23-": {
+    stops: ["Parkmall", "S&R Membership Shopping", "Cebu Doctors University", "St James Amusement Park", "Mandaue City Sports and Cultural Complex", "Bureau of Internal Revenue BIR", "New Mandaue Public Market", "Mandaue City Hospital", "Norkis Park", "Mandaue City Central School", "University of Visayas", "Tita Gwapa", "Bridge Towns Square", "Kosmos Furniture Designs Philippines Inc", "UN Avenue", "Mactan Marina Mall", "Savemore", "Ibo Elementary School", "EMD Carmelite School", "American International Training Institute", "Mactan Elementary School", "Mactan Shrine", "Mares Philippines", "Movenpick Hotel Mactan Island Cebu", "AITI Native Center", "BE Resort Macton", "Cebu Sea World", "Punta Engano Elementary and High School", "Amisa Residence" ],
+    schedule: "6:00 AM - 9:00 PM",
+    distance: "5.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "23D": {
+    stops: ["Parkmall", "S&R Membership Shopping", "Cebu Doctors University", "St James Amusement Park", "Mandaue City Sports and Cultural Complex", "Bureau of Internal Revenue BIR", "New Mandaue Public Market", "Mandaue City Hospital", "Norkis Park", "Mandaue City Central School", "University of Visayas", "Hotel Nenita", "University of Cebu Mandaue and Lapu-Lapu Campus", "Mantawe Road", "Ompad St", "La Nueva Supermarket", "Super Metro Gaisano Lapu-Lapu", "Lapu-Lapu City PUJ Terminal"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "10.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "62B": {
+    stops: ["Pit-os", "Bacayan", "Smeag Sparta", "Pelish English School", "Gaisano Grand Mall", "Aicila Suites Hotel", "University of San Carlos Talamban Campus", "Banilad Town Center", "Gaisano Country Mall", "University of Cebu Banilad Campus", "Paradise Village Road", "Samantabhadra Institute", "Keppel Tower Cebu Business Park", "Ayala Center Cebu", "Hotel Elizabeth Cebu", "Asilo De La Milagrosa", "Collegio de la Immaculada Concepcion", "Gen Echaves St", "Allison Inn", "Sikatuna St", "Colon Obelisk", "Vicente Gullas St", "Dionoso Jakosalem St", "Legazpi St", "Progreso St", "Carbon Public Market"],
+    schedule: "4:30 AM - 10:00 PM",
+    distance: "13.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "MI-01A": {
+    stops: ["Ompad St", "La Nueva Supermarket", "Super Metro Gaisano Lapu-Lapu", "Lapu-Lapu PUJ Terminal", "PLDT", "Gaisano Mactan", "Goldberry Suites and Hotel", "Mactan Marina Mall", "Savemore", "Ibo Elementary School", "EMD Carmelite School", "Mactan Shrine", "Mares Philippines", "Movenpick Hotel Mactan Island Cebu", "AITI Native Center", "Be Resorts Mactan", "Cebu Sea World", "Punta Engano Elementary and High School"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "12.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "MI-02B": {
+    stops: ["Imperial Palace Waterpark Resort and Spa", "Mactan Island Aquarium", "Cebu White Sand", "Maribago Bluewater Beach Resort and Spa", "Mactan Oasis Garden", "Sto Nino de Mactan Church", "Mactan Elementary School", "American International Training Institute", "EMD Carmelite School", "Ibo Elementary School", "Savemore", "Mactan Marina Mall", "UN Avenue", "Kosmos Furniture Design Philippines Inc", "Bridges Town Square", "Tita Gwapa", "Hotel Nenita", "Grand Arcade Building", "Mandaue Coliseum", "STI College", "Collegio de la Immaculada Concepcion", "Hall of Justice", "Parkmall"],
+    schedule: "5:30 AM - 9:30 PM",
+    distance: "7.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "MI-03A": {
+    stops: ["Cordova", "Senor San Roque Parish Church", "Cordova Academy Cooperative School", "Cordova Municipal Hall", "Quezon National Highway", "Babang II Road", "Cattleya Gardens and Memorial Park", "Pilipog Elementary School", "Takan Public Market", "Sr Santo Nino Chapel", "Babag 2 Elementary School", "Mother of Perpetual Help Parish", "Babag Night High School", "Babag National High School", "Babag Elementary School", "Maria Ernestine School", "Tojong Hospital", "Lapu-Lapu City Central School", "Opon Kindergarten and Bursery School", "Lapu-Lapu Public Market"],
+    schedule: "5:00 AM - 9:00 PM",
+    distance: "10.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "MI-03B": {
+    stops: ["Mepz1 2nd Ave Road", "Savemore", "Mactan Marina Mall", "The Bellavista Hotel", "Gaisano Mactan", "PLDT", "Lapu-Lapu City PUJ Terminal", "Super Metro Gaisano Lapu-Lapu", "Mantawe Road", "Mantawe Road", "BM Dimataga St", "Opon Plaza", "Our Lady of Rule Parish Church", "Eastern Christian School", "Lapu-Lapu City Central School", "Tojong Hospital", "Marie Ernestine School", "Babag Elementary School", "Babag National High School", "Babag Night High School", "Mother of Perpetual Help", "Babag 2 Elementary School", "Sr Santo Nino Chapel", "Takan Public Market Park", "Pilipog Elementary School", "Cattleya Gardens and Memorial Park", "Babang II Road", "Cordova Central School", "Cordova Central School", "Cordova Municipal Hall", "Senor San Roque Parish Church", "Cordova"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "11.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "MI-04A": {
+    stops: ["J Centre", "Savemore", "STI College", "Mandaue Coliseum", "Hotel Nenita", "University of Cebu Mandaue and Lapu-Lapu Campus", "Phoenix Publishing House", "Crown Regency Suites", "Pablo Verde Terminal", "Tamiya Terminal"],
+    schedule: "5:30 AM - 9:00 PM",
+    distance: "10.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "MI-04B": {
+    stops: ["Mepz1 2nd Ave Road", "Savemore", "Mactan Marina Mall", "The Bellavista Hotel", "Gaisano Mactan", "PLDT", "Phoenix Publishing House", "Crown Regency Suites", "Robinsons Supermarket", "Tamiya Terminal", "Tamiya Terminal", "Robinsons Supermarket", "Crown Regency Suites", "Phoenix Publishing House", "PLDT", "Gaisano Mactan", "Goldberry Suites and Hotel", "Mactan Marina Mall", "Mepz1 2nd Ave Rd"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "11.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  },
+  "MI-05A": {
+    stops: ["Mactan Cebu International Airport", "Timex Philippines Incorporated", "The Bellavista Hotel", "Gaisano Mactan", "PLDT", "Lapu-Lapu City PUJ Terminal", "Super Metro Gaisano Lapu-Lapu", "Mantawe Road", "BM Dimataga St", "Opon Plaza", "Cebu Mactan Ferry Terminal"],
+    schedule: "5:00 AM - 9:30 PM",
+    distance: "12.0 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "20-25 minutes"
+  }
+  // Add more routes following this format
+};
+
+const RouteDetailsPage = () => {
+  const { code } = useParams();
+  const navigate = useNavigate();
+  const [showMap, setShowMap] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [isFavorite, setIsFavorite] = useState(false);
+
+  // Paste your 53 routes data here from document 3
+  const allRoutes = [
+    { id: 1, code: "01C", route: "Private - Colon", area: "Central Area", baseFare: "₱13" },
+    { id: 2, code: "01K", route: "Urgello - Parkmall", area: "Central Area", baseFare: "₱13" },
+    { id: 3, code: "02B", route: "South Bus Terminal - Colon", area: "South Area", baseFare: "₱13" },
+    { id: 4, code: "03A", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 5, code: "03B", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 6, code: "03L", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 7, code: "03Q", route: "SM - Ayala", area: "Central Area", baseFare: "₱13" },
+    { id: 8, code: "04B", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 9, code: "04H", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 10, code: "04I", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 11, code: "04L", route: "Lahug, Plaza Housing - Ayala", area: "Central Area", baseFare: "₱13" },
+    { id: 12, code: "04M", route: "Lahug - Ayala", area: "Central Area", baseFare: "₱13" },
+    { id: 13, code: "06B", route: "Guadalupe - Carbon", area: "Central Area", baseFare: "₱13" },
+    { id: 14, code: "06C", route: "Guadalupe - Carbon", area: "Central Area", baseFare: "₱13" },
+    { id: 15, code: "06G", route: "Guadalupe - C Padilla", area: "Central Area", baseFare: "₱13" },
+    { id: 16, code: "06H", route: "Guadalupe - SM", area: "Central Area", baseFare: "₱13" },
+    { id: 17, code: "07B", route: "Banawa - Carbon", area: "Central Area", baseFare: "₱13" },
+    { id: 18, code: "08F", route: "Alumnos - SM", area: "Central Area", baseFare: "₱13" },
+    { id: 19, code: "08G", route: "Alumnos - Colon", area: "Central Area", baseFare: "₱13" },
+    { id: 20, code: "09C", route: "Basak - Colon", area: "South Area", baseFare: "₱15" },
+    { id: 21, code: "09F", route: "Basak - Piaridel", area: "South Area", baseFare: "₱15" },
+    { id: 22, code: "09G", route: "Basak - Colon", area: "South Area", baseFare: "₱15" },
+    { id: 23, code: "10F", route: "Bulacao - Colon", area: "South Area", baseFare: "₱15" },
+    { id: 24, code: "10G", route: "Pardo - Magallanes", area: "South Area", baseFare: "₱15" },
+    { id: 25, code: "10H", route: "Bulacao - SM", area: "South Area", baseFare: "₱15" },
+    { id: 26, code: "10M", route: "Bulacao - SM", area: "South Area", baseFare: "₱15" },
+    { id: 27, code: "11A", route: "Inayawan - Colon", area: "South Area", baseFare: "₱15" },
+    { id: 28, code: "12D", route: "Labangon - Colon", area: "South Area", baseFare: "₱15" },
+    { id: 29, code: "12G", route: "Labangon - SM", area: "South Area", baseFare: "₱15" },
+    { id: 30, code: "12I", route: "Labangon - SM", area: "South Area", baseFare: "₱15" },
+    { id: 31, code: "12L", route: "Labangon - Ayala", area: "South Area", baseFare: "₱15" },
+    { id: 32, code: "13B", route: "Talamban - Carbon", area: "North Area", baseFare: "₱18" },
+    { id: 33, code: "13C", route: "Talamban - Colon", area: "North Area", baseFare: "₱18" },
+    { id: 34, code: "13H", route: "Pit-os - Mandaue Public Market", area: "North Area", baseFare: "₱18" },
+    { id: 35, code: "14D", route: "Ayala - Colon", area: "Central Area", baseFare: "₱13" },
+    { id: 36, code: "17B", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 37, code: "17C", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 38, code: "17D", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 39, code: "20A", route: "Mandaue - Ayala", area: "North Area", baseFare: "₱15" },
+    { id: 40, code: "21A", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
+    { id: 41, code: "22A", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
+    { id: 42, code: "22D", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
+    { id: 43, code: "22I", route: "Mandaue - Gaisano Country Mall", area: "North Area", baseFare: "₱15" },
+    { id: 44, code: "23-", route: "Parkmall", area: "North Area", baseFare: "₱15" },
+    { id: 45, code: "23D", route: "Parkmall - Opon", area: "North Area", baseFare: "₱15" },
+    { id: 46, code: "62B", route: "Pit-os - Carbon", area: "North Area", baseFare: "₱18" },
+    { id: 47, code: "MI-01A", route: "Mactan", area: "North Area", baseFare: "₱18" },
+    { id: 48, code: "MI-02B", route: "Mandaue - Parkmall", area: "North Area", baseFare: "₱15" },
+    { id: 49, code: "MI-03A", route: "Cordova - Lapu Lapu", area: "North Area", baseFare: "₱18" },
+    { id: 50, code: "MI-03B", route: "Mactan", area: "North Area", baseFare: "₱18" },
+    { id: 51, code: "MI-04A", route: "Mactan - Tamiya", area: "North Area", baseFare: "₱18" },
+    { id: 52, code: "MI-04B", route: "Mactan", area: "North Area", baseFare: "₱18" },
+    { id: 53, code: "MI-05A", route: "Mactan - Opon", area: "North Area", baseFare: "₱18" }
+  ];
+
+  const routeInfo = allRoutes.find(r => r.code === code);
+  const details = routeDetails[code] || {
+    stops: ["Start Point", "Stop 1", "Stop 2", "Stop 3", "End Point"],
+    schedule: "5:00 AM - 10:00 PM",
+    distance: "7.5 km",
+    rating: 5.0,
+    reviews: [],
+    travelTime: "15-20 minutes"
+  };
+
+  const selectedRoute = {
+    code: code,
+    name: routeInfo?.route || "Unknown Route",
+    area: routeInfo?.area || "Unknown Area",
+    fare: routeInfo?.baseFare || "₱13",
+    ...details
+  };
+
+  const handleBack = () => {
+    navigate("/routes");
+  };
+
+  const handleSubmitFeedback = () => {
+    if (rating === 0) {
+      alert("Please select a rating");
+      return;
+    }
+    if (!comment.trim()) {
+      alert("Please enter a comment");
+      return;
+    }
+    alert("Thank you for your feedback!");
+    setFeedbackOpen(false);
+    setRating(0);
+    setComment("");
+  };
+
+  const handleToggleFavorite = () => {
+    setIsFavorite(!isFavorite);
+    alert(isFavorite ? "Removed from favorites" : "Added to favorites!");
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Navbar />
+
+      <div className="bg-gradient-to-r from-green-500 to-green-600 text-white py-8 px-6">
+        <div className="mx-auto max-w-7xl">
+          <button
+            onClick={handleBack}
+            className="flex items-center gap-2 mb-4 px-4 py-2 rounded-lg bg-white/20 hover:bg-white/30 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Routes
+          </button>
+
+          <div className="flex items-start justify-between flex-wrap gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 flex-wrap">
+                <span className="bg-white text-green-600 font-bold text-xl px-5 py-2 rounded-full">
+                  {selectedRoute.code}
+                </span>
+                <h1 className="text-3xl font-bold">{selectedRoute.name}</h1>
+              </div>
+              <div className="flex items-center gap-6 text-sm opacity-90 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4" />
+                  <span>{selectedRoute.distance}</span>
+                </div>
+                <span>•</span>
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4" />
+                  <span>{selectedRoute.schedule}</span>
+                </div>
+                <span>•</span>
+                <span className="font-semibold text-lg">{selectedRoute.fare} Base Fare</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-lg">
+              <Star className="w-5 h-5 fill-yellow-300 text-yellow-300" />
+              <span className="font-bold text-lg">{selectedRoute.rating}</span>
+              <span className="text-sm">/5.0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="px-6 py-8 mx-auto max-w-7xl">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-6">
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h2 className="font-bold text-2xl mb-6 flex items-center gap-2">
+                <MapPin className="w-6 h-6 text-green-500" />
+                Route Stops
+              </h2>
+              <div className="max-h-96 overflow-y-auto space-y-1">
+                {selectedRoute.stops.map((stop, index) => (
+                  <div
+                    key={index}
+                    className="flex items-center gap-4 py-3 border-l-2 border-green-500 pl-6 hover:bg-gray-50 transition-colors rounded-r"
+                  >
+                    <div className="w-4 h-4 rounded-full bg-green-500 -ml-[1.65rem] border-4 border-white shadow" />
+                    <span className="font-medium">{stop}</span>
+                    {index === 0 && (
+                      <span className="ml-auto bg-green-100 text-green-700 text-xs px-3 py-1 rounded-full font-medium">
+                        Start
+                      </span>
+                    )}
+                    {index === selectedRoute.stops.length - 1 && (
+                      <span className="ml-auto bg-blue-100 text-blue-700 text-xs px-3 py-1 rounded-full font-medium">
+                        End
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-bold text-2xl flex items-center gap-2">
+                  <MapPin className="w-6 h-6 text-green-500" />
+                  Route Map
+                </h2>
+                <button
+                  onClick={() => setShowMap(true)}
+                  className="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors text-sm font-medium"
+                >
+                  <Maximize2 className="w-4 h-4" />
+                  Enlarge Map
+                </button>
+              </div>
+              <div className="bg-gray-100 rounded-lg h-64 flex items-center justify-center border-2 border-dashed border-gray-300">
+                <div className="text-center text-gray-500">
+                  <MapPin className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                  <p className="font-medium">Map Preview</p>
+                  <p className="text-sm">Click "Enlarge Map" to view full route</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
+                <h2 className="font-bold text-2xl flex items-center gap-2">
+                  <MessageSquare className="w-6 h-6 text-green-500" />
+                  User Reviews
+                </h2>
+                <button
+                  onClick={() => setFeedbackOpen(true)}
+                  className="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors text-sm font-medium"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Write Review
+                </button>
+              </div>
+              <div className="space-y-6 max-h-[400px] overflow-y-auto pr-2">
+                {selectedRoute.reviews.length > 0 ? (
+                  selectedRoute.reviews.map((review, index) => (
+                    <div key={index} className="pb-6 last:pb-0 border-b last:border-0">
+                      <div className="flex items-start gap-4">
+                        <div className="w-10 h-10 rounded-full bg-green-500 text-white flex items-center justify-center font-bold flex-shrink-0">
+                          {review.user.charAt(0)}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+                            <span className="font-semibold">{review.user}</span>
+                            <div className="flex items-center gap-1">
+                              {Array.from({ length: review.rating }).map((_, i) => (
+                                <Star key={i} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                              ))}
+                              {Array.from({ length: 5 - review.rating }).map((_, i) => (
+                                <Star key={i} className="w-4 h-4 text-gray-300" />
+                              ))}
+                            </div>
+                          </div>
+                          <p className="text-gray-600">{review.comment}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-center text-gray-500 py-8">No reviews yet. Be the first to review!</p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-3">
+              <h3 className="font-semibold mb-4 text-lg">Quick Actions</h3>
+              <button
+                onClick={handleToggleFavorite}
+                className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg transition-colors font-medium ${
+                  isFavorite
+                    ? "bg-red-500 text-white hover:bg-red-600"
+                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                }`}
+              >
+                <Heart className={`w-5 h-5 ${isFavorite ? "fill-white" : ""}`} />
+                {isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+              </button>
+              <button
+                onClick={() => setFeedbackOpen(true)}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-green-500 text-white hover:bg-green-600 transition-colors font-medium"
+              >
+                <MessageSquare className="w-5 h-5" />
+                Give Feedback
+              </button>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h3 className="font-semibold mb-4 text-lg">Route Information</h3>
+
+              <div className="space-y-4">
+                <div>
+                  <div className="flex items-center gap-2 text-gray-500 mb-1">
+                    <Clock className="w-4 h-4" />
+                    <span className="text-sm">Operating Hours</span>
+                  </div>
+                  <p className="font-semibold ml-6">{selectedRoute.schedule}</p>
+                </div>
+
+                <div className="border-t pt-4">
+                  <div className="flex items-center gap-2 text-gray-500 mb-1">
+                    <MapPin className="w-4 h-4" />
+                    <span className="text-sm">Total Distance</span>
+                  </div>
+                  <p className="font-semibold ml-6">{selectedRoute.distance}</p>
+                </div>
+
+                <div className="border-t pt-4">
+                  <div className="flex items-center gap-2 text-gray-500 mb-1">
+                    <Star className="w-4 h-4" />
+                    <span className="text-sm">Average Rating</span>
+                  </div>
+                  <div className="flex items-center gap-2 ml-6">
+                    <span className="font-semibold text-2xl">{selectedRoute.rating}</span>
+                    <span className="text-gray-500">/5.0</span>
+                  </div>
+                  <div className="flex items-center gap-1 ml-6 mt-1">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`w-4 h-4 ${i < Math.floor(selectedRoute.rating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-t pt-4">
+                  <div className="flex items-center gap-2 text-gray-500 mb-1">
+                    <Clock className="w-4 h-4" />
+                    <span className="text-sm">Travel Time</span>
+                  </div>
+                  <p className="font-semibold ml-6">{selectedRoute.travelTime || "15-20 minutes"}</p>
+                </div>
+
+                <div className="border-t pt-4">
+                  <div className="flex items-center gap-2 text-gray-500 mb-1">
+                    <MapPin className="w-4 h-4" />
+                    <span className="text-sm">Area</span>
+                  </div>
+                  <p className="font-semibold ml-6">{selectedRoute.area}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {showMap && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-6xl w-full max-h-[90vh] overflow-hidden">
+            <div className="flex items-center justify-between p-6 border-b">
+              <h2 className="text-2xl font-bold">Route {selectedRoute.code} - Full Map</h2>
+              <button
+                onClick={() => setShowMap(false)}
+                className="text-gray-500 hover:text-gray-700 text-2xl font-bold w-8 h-8 flex items-center justify-center"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-6">
+              <div className="bg-gray-100 rounded-lg h-[70vh] flex items-center justify-center border-2 border-dashed border-gray-300">
+                <div className="text-center text-gray-500">
+                  <MapPin className="w-16 h-16 mx-auto mb-3 opacity-50" />
+                  <p className="font-medium text-lg">Interactive Map</p>
+                  <p className="text-sm">Integrate your preferred mapping service here</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {feedbackOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-md w-full">
+            <div className="p-6 border-b">
+              <h2 className="text-2xl font-bold">Give Feedback</h2>
+              <p className="text-gray-600 mt-1">Share your experience with Route {selectedRoute.code}</p>
+            </div>
+            <div className="p-6 space-y-6">
+              <div>
+                <label className="block font-medium mb-2">Rating</label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRating(star)}
+                      className="transition-transform hover:scale-110"
+                    >
+                      <Star
+                        className={`w-8 h-8 ${
+                          star <= rating
+                            ? "fill-yellow-400 text-yellow-400"
+                            : "text-gray-300"
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium mb-2">Your Comment</label>
+                <textarea
+                  placeholder="Share your experience with this route..."
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  rows={4}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                />
+              </div>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => {
+                    setFeedbackOpen(false);
+                    setRating(0);
+                    setComment("");
+                  }}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSubmitFeedback}
+                  className="flex-1 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors font-medium"
+                >
+                  Submit Feedback
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default RouteDetailsPage;
