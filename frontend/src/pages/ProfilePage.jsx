@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   MdEdit,
   MdSettings,
@@ -9,24 +10,37 @@ import {
   MdStar,
 } from "react-icons/md";
 import Navbar from "../components/layout/Navbar";
+import { getUserProfile, updateUserProfile, logoutUser } from "../services/userApi";
 
 const ProfilePage = () => {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [showPasswordSection, setShowPasswordSection] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
 
-  // User data
+  // User data from backend
   const [userData, setUserData] = useState({
-    name: "John Doe",
-    email: "johndoe@gmail.com",
-    initials: "JD",
+    id: null,
+    username: "",
+    email: "",
+    isActive: true,
+    createdAt: null,
+    updatedAt: null,
+    initials: "",
   });
 
   // Form states
   const [editForm, setEditForm] = useState({
-    name: userData.name,
-    email: userData.email,
+    username: "",
+    email: "",
+    currentPassword: "",
+    newPassword: "",
   });
 
   const [settings, setSettings] = useState({
@@ -44,29 +58,134 @@ const ProfilePage = () => {
   // Feedback history - empty by default
   const feedbackHistory = [];
 
-  const handleEditProfile = (e) => {
+  // Auto-hide success/error messages after 5 seconds
+  useEffect(() => {
+    if (successMessage) {
+      const timer = setTimeout(() => setSuccessMessage(""), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [successMessage]);
+
+  useEffect(() => {
+    if (errorMessage) {
+      const timer = setTimeout(() => setErrorMessage(""), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [errorMessage]);
+
+  // Fetch user profile on component mount
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        const profile = await getUserProfile();
+
+        const initials = profile.username
+          .split(" ")
+          .map((n) => n[0])
+          .join("")
+          .toUpperCase();
+
+        setUserData({
+          ...profile,
+          initials,
+        });
+      } catch (err) {
+        console.error("Failed to fetch profile:", err);
+        setError(err.message);
+
+        // If unauthorized, redirect to login
+        if (err.message.includes('401') || err.message.includes('Unauthorized')) {
+          localStorage.removeItem('token');
+          navigate('/signin');
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, [navigate]);
+
+  const handleEditProfile = async (e) => {
     e.preventDefault();
-    setUserData({
-      ...userData,
-      name: editForm.name,
-      email: editForm.email,
-      initials: editForm.name
+    setError(null);
+    setSuccessMessage("");
+    setErrorMessage("");
+
+    try {
+      // Prepare update data - only send fields that are filled
+      const updateData = {};
+
+      if (editForm.username && editForm.username !== userData.username) {
+        updateData.username = editForm.username;
+      }
+
+      if (editForm.email && editForm.email !== userData.email) {
+        updateData.email = editForm.email;
+      }
+
+      if (showPasswordSection && editForm.currentPassword && editForm.newPassword) {
+        updateData.currentPassword = editForm.currentPassword;
+        updateData.newPassword = editForm.newPassword;
+      }
+
+      // Only make API call if there are changes
+      if (Object.keys(updateData).length === 0) {
+        setShowEditModal(false);
+        return;
+      }
+
+      const updatedProfile = await updateUserProfile(updateData);
+
+      const initials = updatedProfile.username
         .split(" ")
         .map((n) => n[0])
         .join("")
-        .toUpperCase(),
-    });
-    setShowEditModal(false);
+        .toUpperCase();
+
+      setUserData({
+        ...updatedProfile,
+        initials,
+      });
+
+      // Reset form
+      setEditForm({
+        username: "",
+        email: "",
+        currentPassword: "",
+        newPassword: "",
+      });
+      setShowPasswordSection(false);
+      setShowEditModal(false);
+
+      // Show success message
+      setSuccessMessage("Profile updated successfully!");
+    } catch (err) {
+      console.error("Failed to update profile:", err);
+      setErrorMessage(err.message || "Failed to update profile");
+    }
   };
 
   const handleSaveSettings = () => {
+    // Settings are stored locally for now
+    // You can extend this to save to backend if needed
     setShowSettingsModal(false);
+    setSuccessMessage("Settings saved successfully!");
   };
 
-  const handleLogout = () => {
-    setShowLogoutModal(false);
-    console.log("Logging out...");
-    // Add your logout logic here
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+      setShowLogoutModal(false);
+      navigate('/signin');
+    } catch (err) {
+      console.error("Logout error:", err);
+      // Even if API call fails, remove token and redirect
+      localStorage.removeItem('token');
+      navigate('/signin');
+    }
   };
 
   const renderStars = (rating) => {
@@ -77,6 +196,35 @@ const ProfilePage = () => {
       />
     ));
   };
+
+  // Loading state
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading profile...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error && !userData.id) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-red-500 mb-4">{error}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -94,6 +242,56 @@ const ProfilePage = () => {
         </div>
       </div>
 
+      {/* Success Alert */}
+      {successMessage && (
+        <div className="px-6 pt-6">
+          <div className="max-w-4xl mx-auto">
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-start gap-3 animate-fade-in">
+              <svg className="w-6 h-6 text-green-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div className="flex-1">
+                <h3 className="text-sm font-semibold text-green-800">Success!</h3>
+                <p className="text-sm text-green-700 mt-1">{successMessage}</p>
+              </div>
+              <button
+                onClick={() => setSuccessMessage("")}
+                className="text-green-500 hover:text-green-700 transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Alert */}
+      {errorMessage && (
+        <div className="px-6 pt-6">
+          <div className="max-w-4xl mx-auto">
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3 animate-fade-in">
+              <svg className="w-6 h-6 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div className="flex-1">
+                <h3 className="text-sm font-semibold text-red-800">Error</h3>
+                <p className="text-sm text-red-700 mt-1">{errorMessage}</p>
+              </div>
+              <button
+                onClick={() => setErrorMessage("")}
+                className="text-red-500 hover:text-red-700 transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       <div className="px-6 py-10">
         <div className="max-w-4xl mx-auto">
@@ -104,14 +302,25 @@ const ProfilePage = () => {
             </div>
             <div className="flex-1 text-center md:text-left">
               <h2 className="text-2xl font-bold text-gray-900 mb-1">
-                {userData.name}
+                {userData.username}
               </h2>
               <p className="text-sm text-gray-600">{userData.email}</p>
+              {userData.createdAt && (
+                <p className="text-xs text-gray-400 mt-1">
+                  Member since {new Date(userData.createdAt).toLocaleDateString()}
+                </p>
+              )}
             </div>
             <button
               className="flex items-center gap-2 px-5 py-2.5 bg-white border border-gray-300 rounded-lg text-gray-700 text-sm font-semibold hover:bg-gray-50 hover:border-green-500 hover:text-green-600 transition-all w-full md:w-auto justify-center"
               onClick={() => {
-                setEditForm({ name: userData.name, email: userData.email });
+                setEditForm({
+                  username: userData.username,
+                  email: userData.email,
+                  currentPassword: "",
+                  newPassword: ""
+                });
+                setShowPasswordSection(false);
                 setShowEditModal(true);
               }}
             >
@@ -264,19 +473,19 @@ const ProfilePage = () => {
             <form onSubmit={handleEditProfile} className="p-6">
               <div className="mb-5">
                 <label
-                  htmlFor="edit-name"
+                  htmlFor="edit-username"
                   className="block text-sm font-semibold text-gray-700 mb-2"
                 >
-                  Full Name
+                  Username
                 </label>
                 <input
-                  id="edit-name"
+                  id="edit-username"
                   type="text"
-                  value={editForm.name}
+                  value={editForm.username}
                   onChange={(e) =>
-                    setEditForm({ ...editForm, name: e.target.value })
+                    setEditForm({ ...editForm, username: e.target.value })
                   }
-                  required
+                  placeholder={userData.username}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 transition-all"
                 />
               </div>
@@ -294,10 +503,64 @@ const ProfilePage = () => {
                   onChange={(e) =>
                     setEditForm({ ...editForm, email: e.target.value })
                   }
-                  required
+                  placeholder={userData.email}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 transition-all"
                 />
               </div>
+
+              {/* Change Password Section */}
+              <div className="mb-5 pt-5 border-t border-gray-200">
+                <button
+                  type="button"
+                  className="text-sm font-semibold text-green-600 hover:text-green-700 mb-3"
+                  onClick={() => setShowPasswordSection(!showPasswordSection)}
+                >
+                  {showPasswordSection ? "Hide" : "Change Password"}
+                </button>
+
+                {showPasswordSection && (
+                  <div className="space-y-4 mt-3">
+                    <div>
+                      <label
+                        htmlFor="current-password"
+                        className="block text-sm font-semibold text-gray-700 mb-2"
+                      >
+                        Current Password
+                      </label>
+                      <input
+                        id="current-password"
+                        type="password"
+                        value={editForm.currentPassword}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, currentPassword: e.target.value })
+                        }
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="new-password"
+                        className="block text-sm font-semibold text-gray-700 mb-2"
+                      >
+                        New Password
+                      </label>
+                      <input
+                        id="new-password"
+                        type="password"
+                        value={editForm.newPassword}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, newPassword: e.target.value })
+                        }
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 transition-all"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        Must be at least 6 characters
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="flex gap-3">
                 <button
                   type="button"

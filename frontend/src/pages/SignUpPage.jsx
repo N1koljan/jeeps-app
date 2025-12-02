@@ -1,31 +1,67 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { authService } from "../services/authService";
 
 const SignUpPage = () => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     username: "",
     email: "",
     password: "",
     confirmPassword: "",
   });
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
     });
+    setError(""); // Clear error when user types
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
 
-    // Basic validation
+    // Validation
     if (formData.password !== formData.confirmPassword) {
-      alert("Passwords do not match!");
+      setError("Passwords do not match!");
       return;
     }
 
-    console.log("Sign Up:", formData);
+    if (formData.password.length < 6) {
+      setError("Password must be at least 6 characters");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await authService.signUp(
+        formData.username,
+        formData.email,
+        formData.password
+      );
+
+      console.log("Sign up successful");
+
+      // Clear the token and user data from localStorage (don't auto-login)
+      authService.logout();
+
+      // Redirect to signin with success message
+      navigate("/signin", {
+        state: {
+          message: "Account created successfully! Please sign in."
+        }
+      });
+    } catch (err) {
+      console.error("Sign up error:", err);
+      setError(err.response?.data || "Sign up failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -42,6 +78,13 @@ const SignUpPage = () => {
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Join JeePS</h1>
           <p className="text-sm text-gray-600">Start your commute journey today</p>
         </div>
+
+        {/* Error Message */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">
+            {error}
+          </div>
+        )}
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
@@ -176,9 +219,10 @@ const SignUpPage = () => {
           {/* Submit Button */}
           <button
             type="submit"
-            className="w-full py-3.5 bg-green-600 text-white rounded-lg text-base font-semibold hover:bg-green-700 active:scale-[0.98] transition-all mt-2"
+            disabled={loading}
+            className="w-full py-3.5 bg-green-600 text-white rounded-lg text-base font-semibold hover:bg-green-700 active:scale-[0.98] transition-all mt-2 disabled:bg-green-400 disabled:cursor-not-allowed"
           >
-            Create Account →
+            {loading ? "Creating Account..." : "Create Account →"}
           </button>
 
           {/* Sign In Link */}

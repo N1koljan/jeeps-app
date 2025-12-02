@@ -1,22 +1,56 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { authService } from "../services/authService";
 
 const SignInPage = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
+  const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Show success message if coming from signup
+  useEffect(() => {
+    if (location.state?.message) {
+      setSuccessMessage(location.state.message);
+      // Clear the message after 5 seconds
+      const timer = setTimeout(() => {
+        setSuccessMessage("");
+      }, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [location]);
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
     });
+    setError(""); // Clear error when user types
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log("Sign In:", formData);
+    setError("");
+    setSuccessMessage(""); // Clear success message when submitting
+    setLoading(true);
+
+    try {
+      const response = await authService.signIn(formData.email, formData.password);
+      console.log("Sign In successful:", response);
+
+      // Redirect to dashboard after successful signin
+      navigate("/dashboard");
+    } catch (err) {
+      console.error("Sign in error:", err);
+      setError(err.response?.data || "Invalid email or password");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -33,6 +67,23 @@ const SignInPage = () => {
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Welcome Back!</h1>
           <p className="text-sm text-gray-600">Sign in to continue your journey</p>
         </div>
+
+        {/* Success Message */}
+        {successMessage && (
+          <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg mb-4 text-sm flex items-center gap-2">
+            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+            </svg>
+            {successMessage}
+          </div>
+        )}
+
+        {/* Error Message */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">
+            {error}
+          </div>
+        )}
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
@@ -103,9 +154,10 @@ const SignInPage = () => {
           {/* Submit Button */}
           <button
             type="submit"
-            className="w-full py-3.5 bg-green-600 text-white rounded-lg text-base font-semibold hover:bg-green-700 active:scale-[0.98] transition-all mt-2"
+            disabled={loading}
+            className="w-full py-3.5 bg-green-600 text-white rounded-lg text-base font-semibold hover:bg-green-700 active:scale-[0.98] transition-all mt-2 disabled:bg-green-400 disabled:cursor-not-allowed"
           >
-            Sign In →
+            {loading ? "Signing in..." : "Sign In →"}
           </button>
 
           {/* Forgot Password Link */}

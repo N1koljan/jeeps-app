@@ -1,7 +1,36 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, MapPin, Star, Heart, MessageSquare, Clock, Maximize2 } from "lucide-react";
+import { ArrowLeft, MapPin, Star, Heart, MessageSquare, Clock, CheckCircle, XCircle } from "lucide-react";
 import Navbar from "../components/layout/Navbar";
+import { addFavorite, removeFavorite, checkFavorite } from "../services/favoritesApi";
+
+// Alert Component
+const Alert = ({ message, type = "success", onClose }) => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      onClose();
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [onClose]);
+
+  const bgColor = type === "success" ? "bg-blue-600" : "bg-red-500";
+  const Icon = type === "success" ? CheckCircle : XCircle;
+
+  return (
+    <div className="fixed top-20 right-4 z-50 animate-slide-in">
+      <div className={`${bgColor} text-white px-6 py-4 rounded-lg shadow-lg flex items-center gap-3 min-w-[300px]`}>
+        <Icon className="w-6 h-6 flex-shrink-0" />
+        <span className="font-medium">{message}</span>
+        <button
+          onClick={onClose}
+          className="ml-auto hover:opacity-80 transition-opacity"
+        >
+          <XCircle className="w-5 h-5" />
+        </button>
+      </div>
+    </div>
+  );
+};
 
 const routeDetails = {
   "01C": {
@@ -439,9 +468,21 @@ const RouteDetailsPage = () => {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [isFavorite, setIsFavorite] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [favoriteLoading, setFavoriteLoading] = useState(false);
+  const [alerts, setAlerts] = useState([]);
 
-  // Paste your 53 routes data here from document 3
-  const allRoutes = [
+  // Alert functions
+  const showAlert = (message, type = "success") => {
+    const id = Date.now();
+    setAlerts(prev => [...prev, { id, message, type }]);
+  };
+
+  const removeAlert = (id) => {
+    setAlerts(prev => prev.filter(alert => alert.id !== id));
+  };
+
+const allRoutes = [
     { id: 1, code: "01C", route: "Private - Colon", area: "Central Area", baseFare: "₱13" },
     { id: 2, code: "01K", route: "Urgello - Parkmall", area: "Central Area", baseFare: "₱13" },
     { id: 3, code: "02B", route: "South Bus Terminal - Colon", area: "South Area", baseFare: "₱13" },
@@ -515,33 +556,81 @@ const RouteDetailsPage = () => {
     ...details
   };
 
+  useEffect(() => {
+    const checkIfFavorited = async () => {
+      try {
+        setLoading(true);
+        const favorited = await checkFavorite(code);
+        setIsFavorite(favorited);
+      } catch (error) {
+        console.error("Error checking favorite:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkIfFavorited();
+  }, [code]);
+
   const handleBack = () => {
     navigate("/routes");
   };
 
+  const handleToggleFavorite = async () => {
+    try {
+      setFavoriteLoading(true);
+
+      if (isFavorite) {
+        await removeFavorite(code);
+        setIsFavorite(false);
+        showAlert("Removed from favorites!", "success");
+      } else {
+        await addFavorite({
+          routeCode: selectedRoute.code,
+          routeName: selectedRoute.name,
+          area: selectedRoute.area,
+          baseFare: selectedRoute.fare,
+          distance: selectedRoute.distance
+        });
+        setIsFavorite(true);
+        showAlert("Added to favorites!", "success");
+      }
+    } catch (error) {
+      console.error("Error toggling favorite:", error);
+      showAlert(error.message || "Failed to update favorites", "error");
+    } finally {
+      setFavoriteLoading(false);
+    }
+  };
+
   const handleSubmitFeedback = () => {
     if (rating === 0) {
-      alert("Please select a rating");
+      showAlert("Please select a rating", "error");
       return;
     }
     if (!comment.trim()) {
-      alert("Please enter a comment");
+      showAlert("Please enter a comment", "error");
       return;
     }
-    alert("Thank you for your feedback!");
+    showAlert("Thank you for your feedback!", "success");
     setFeedbackOpen(false);
     setRating(0);
     setComment("");
   };
 
-  const handleToggleFavorite = () => {
-    setIsFavorite(!isFavorite);
-    alert(isFavorite ? "Removed from favorites" : "Added to favorites!");
-  };
-
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
+
+      {/* Render alerts */}
+      {alerts.map(alert => (
+        <Alert
+          key={alert.id}
+          message={alert.message}
+          type={alert.type}
+          onClose={() => removeAlert(alert.id)}
+        />
+      ))}
 
       <div className="bg-gradient-to-r from-green-500 to-green-600 text-white py-8 px-6">
         <div className="mx-auto max-w-7xl">
@@ -588,6 +677,7 @@ const RouteDetailsPage = () => {
       <div className="px-6 py-8 mx-auto max-w-7xl">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-6">
+            {/* Route Stops Section */}
             <div className="bg-white rounded-xl border border-gray-200 p-6">
               <h2 className="font-bold text-2xl mb-6 flex items-center gap-2">
                 <MapPin className="w-6 h-6 text-green-500" />
@@ -616,29 +706,7 @@ const RouteDetailsPage = () => {
               </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-gray-200 p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-bold text-2xl flex items-center gap-2">
-                  <MapPin className="w-6 h-6 text-green-500" />
-                  Route Map
-                </h2>
-                <button
-                  onClick={() => setShowMap(true)}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors text-sm font-medium"
-                >
-                  <Maximize2 className="w-4 h-4" />
-                  Enlarge Map
-                </button>
-              </div>
-              <div className="bg-gray-100 rounded-lg h-64 flex items-center justify-center border-2 border-dashed border-gray-300">
-                <div className="text-center text-gray-500">
-                  <MapPin className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                  <p className="font-medium">Map Preview</p>
-                  <p className="text-sm">Click "Enlarge Map" to view full route</p>
-                </div>
-              </div>
-            </div>
-
+            {/* User Reviews Section */}
             <div className="bg-white rounded-xl border border-gray-200 p-6">
               <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
                 <h2 className="font-bold text-2xl flex items-center gap-2">
@@ -668,9 +736,6 @@ const RouteDetailsPage = () => {
                               {Array.from({ length: review.rating }).map((_, i) => (
                                 <Star key={i} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
                               ))}
-                              {Array.from({ length: 5 - review.rating }).map((_, i) => (
-                                <Star key={i} className="w-4 h-4 text-gray-300" />
-                              ))}
                             </div>
                           </div>
                           <p className="text-gray-600">{review.comment}</p>
@@ -685,19 +750,21 @@ const RouteDetailsPage = () => {
             </div>
           </div>
 
+          {/* Sidebar */}
           <div className="space-y-6">
             <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-3">
               <h3 className="font-semibold mb-4 text-lg">Quick Actions</h3>
               <button
                 onClick={handleToggleFavorite}
+                disabled={favoriteLoading || loading}
                 className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg transition-colors font-medium ${
                   isFavorite
                     ? "bg-red-500 text-white hover:bg-red-600"
                     : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                }`}
+                } ${(favoriteLoading || loading) ? "opacity-50 cursor-not-allowed" : ""}`}
               >
                 <Heart className={`w-5 h-5 ${isFavorite ? "fill-white" : ""}`} />
-                {isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+                {favoriteLoading ? "Loading..." : isFavorite ? "Remove from Favorites" : "Add to Favorites"}
               </button>
               <button
                 onClick={() => setFeedbackOpen(true)}
@@ -708,9 +775,9 @@ const RouteDetailsPage = () => {
               </button>
             </div>
 
+            {/* Route Information */}
             <div className="bg-white rounded-xl border border-gray-200 p-6">
               <h3 className="font-semibold mb-4 text-lg">Route Information</h3>
-
               <div className="space-y-4">
                 <div>
                   <div className="flex items-center gap-2 text-gray-500 mb-1">
@@ -719,7 +786,6 @@ const RouteDetailsPage = () => {
                   </div>
                   <p className="font-semibold ml-6">{selectedRoute.schedule}</p>
                 </div>
-
                 <div className="border-t pt-4">
                   <div className="flex items-center gap-2 text-gray-500 mb-1">
                     <MapPin className="w-4 h-4" />
@@ -727,34 +793,6 @@ const RouteDetailsPage = () => {
                   </div>
                   <p className="font-semibold ml-6">{selectedRoute.distance}</p>
                 </div>
-
-                <div className="border-t pt-4">
-                  <div className="flex items-center gap-2 text-gray-500 mb-1">
-                    <Star className="w-4 h-4" />
-                    <span className="text-sm">Average Rating</span>
-                  </div>
-                  <div className="flex items-center gap-2 ml-6">
-                    <span className="font-semibold text-2xl">{selectedRoute.rating}</span>
-                    <span className="text-gray-500">/5.0</span>
-                  </div>
-                  <div className="flex items-center gap-1 ml-6 mt-1">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`w-4 h-4 ${i < Math.floor(selectedRoute.rating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="border-t pt-4">
-                  <div className="flex items-center gap-2 text-gray-500 mb-1">
-                    <Clock className="w-4 h-4" />
-                    <span className="text-sm">Travel Time</span>
-                  </div>
-                  <p className="font-semibold ml-6">{selectedRoute.travelTime || "15-20 minutes"}</p>
-                </div>
-
                 <div className="border-t pt-4">
                   <div className="flex items-center gap-2 text-gray-500 mb-1">
                     <MapPin className="w-4 h-4" />
@@ -768,31 +806,7 @@ const RouteDetailsPage = () => {
         </div>
       </div>
 
-      {showMap && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-6xl w-full max-h-[90vh] overflow-hidden">
-            <div className="flex items-center justify-between p-6 border-b">
-              <h2 className="text-2xl font-bold">Route {selectedRoute.code} - Full Map</h2>
-              <button
-                onClick={() => setShowMap(false)}
-                className="text-gray-500 hover:text-gray-700 text-2xl font-bold w-8 h-8 flex items-center justify-center"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-6">
-              <div className="bg-gray-100 rounded-lg h-[70vh] flex items-center justify-center border-2 border-dashed border-gray-300">
-                <div className="text-center text-gray-500">
-                  <MapPin className="w-16 h-16 mx-auto mb-3 opacity-50" />
-                  <p className="font-medium text-lg">Interactive Map</p>
-                  <p className="text-sm">Integrate your preferred mapping service here</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
+      {/* Feedback Modal */}
       {feedbackOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl max-w-md w-full">
@@ -813,9 +827,7 @@ const RouteDetailsPage = () => {
                     >
                       <Star
                         className={`w-8 h-8 ${
-                          star <= rating
-                            ? "fill-yellow-400 text-yellow-400"
-                            : "text-gray-300"
+                          star <= rating ? "fill-yellow-400 text-yellow-400" : "text-gray-300"
                         }`}
                       />
                     </button>
@@ -854,6 +866,23 @@ const RouteDetailsPage = () => {
           </div>
         </div>
       )}
+
+      <style>{`
+        @keyframes slide-in {
+          from {
+            transform: translateX(100%);
+            opacity: 0;
+          }
+          to {
+            transform: translateX(0);
+            opacity: 1;
+          }
+        }
+
+        .animate-slide-in {
+          animation: slide-in 0.3s ease-out;
+        }
+      `}</style>
     </div>
   );
 };
