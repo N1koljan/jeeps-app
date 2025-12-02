@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, MapPin, Star, Heart, MessageSquare, Clock, CheckCircle, XCircle } from "lucide-react";
+import { ArrowLeft, MapPin, Star, Heart, MessageSquare, Clock, CheckCircle, XCircle, Maximize } from "lucide-react";
 import Navbar from "../components/layout/Navbar";
 import { addFavorite, removeFavorite, checkFavorite } from "../services/favoritesApi";
 
@@ -471,6 +471,7 @@ const RouteDetailsPage = () => {
   const [loading, setLoading] = useState(true);
   const [favoriteLoading, setFavoriteLoading] = useState(false);
   const [alerts, setAlerts] = useState([]);
+  const mapContainerRef = useRef(null);
 
   // Alert functions
   const showAlert = (message, type = "success") => {
@@ -481,6 +482,29 @@ const RouteDetailsPage = () => {
   const removeAlert = (id) => {
     setAlerts(prev => prev.filter(alert => alert.id !== id));
   };
+
+//maximize
+const toggleFullscreen = () => {
+    const mapElement = mapContainerRef.current; 
+
+    if (mapElement) {
+        if (document.fullscreenElement) {
+            document.exitFullscreen();
+        } else {
+            // Use vendor prefixes for broader browser support
+            if (mapElement.requestFullscreen) {
+                mapElement.requestFullscreen();
+            } else if (mapElement.webkitRequestFullscreen) { // Safari
+                mapElement.webkitRequestFullscreen();
+            } else if (mapElement.msRequestFullscreen) { // IE11
+                mapElement.msRequestFullscreen();
+            }
+        }
+    }
+  }
+
+
+
 
 const allRoutes = [
     { id: 1, code: "01C", route: "Private - Colon", area: "Central Area", baseFare: "₱13" },
@@ -793,19 +817,49 @@ const allRoutes = [
                   </div>
                   <p className="font-semibold ml-6">{selectedRoute.distance}</p>
                 </div>
-                <div className="border-t pt-4">
+                <div className="border-t pt-4 **mb-0**">
                   <div className="flex items-center gap-2 text-gray-500 mb-1">
                     <MapPin className="w-4 h-4" />
                     <span className="text-sm">Area</span>
                   </div>
                   <p className="font-semibold ml-6">{selectedRoute.area}</p>
                 </div>
-              </div>
             </div>
+            </div>
+
+           {/* 🗺️ Route Map Container */}
+            {/* 🗺️ Route Map Container (The container that will go fullscreen) */}
+              <div 
+                className="bg-white rounded-xl border border-gray-200 p-6 flex-1 **relative**" 
+                ref={mapContainerRef} // <-- ATTACH REF HERE
+              >
+                <h3 className="font-semibold mb-4 text-lg flex items-center **justify-between**"> {/* CHANGE TO justify-between */}
+                  Route Map
+                  
+                  {/* ADD MAXIMIZE ICON BUTTON HERE */}
+                  <button 
+                    onClick={toggleFullscreen} 
+                    className="text-gray-500 hover:text-gray-900 p-1 rounded-full hover:bg-gray-100 transition-colors"
+                    title="Toggle Fullscreen"
+                  >
+                    <Maximize className="w-5 h-5" />
+                  </button>
+                  {/* End Maximize Button */}
+                </h3>
+                
+                {/* Map Rendering Area */}
+                <div 
+                  className="w-full bg-gray-100 rounded-lg flex items-center justify-center text-gray-400 text-center border border-dashed border-gray-300"
+                  style={{ height: '400px' }}
+                >
+                  {/* This is where your React map component (e.g., Leaflet or Google Maps) will be inserted */}
+                  <p className="p-8">Map component will be rendered here.</p>
+                </div>
+              </div>       
           </div>
         </div>
       </div>
-
+ {/* END */}
       {/* Feedback Modal */}
       {feedbackOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
