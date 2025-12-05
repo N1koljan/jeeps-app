@@ -11,6 +11,7 @@ import RoutesPage from "./pages/RoutesPage";
 import RouteDetailsPage from "./pages/RouteDetailsPage";
 import FavoritesPage from "./pages/FavoritesPage";
 import ProfilePage from "./pages/ProfilePage";
+import RouteSuggestionsPage from "./pages/RouteSuggestionsPage";
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
         <Route path="/routes/:code" element={<RouteDetailsPage />} />
         <Route path="/favorites" element={<FavoritesPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/route-suggestions" element={<RouteSuggestionsPage />} /> {/* ✅ ADD THIS */}
       </Routes>
     </Router>
   );

@@ -471,6 +471,7 @@ const RouteDetailsPage = () => {
   const [loading, setLoading] = useState(true);
   const [favoriteLoading, setFavoriteLoading] = useState(false);
   const [alerts, setAlerts] = useState([]);
+  const [mapEnlarged, setMapEnlarged] = useState(false);
 
   // Alert functions
   const showAlert = (message, type = "success") => {
@@ -482,61 +483,61 @@ const RouteDetailsPage = () => {
     setAlerts(prev => prev.filter(alert => alert.id !== id));
   };
 
-const allRoutes = [
-    { id: 1, code: "01C", route: "Private - Colon", area: "Central Area", baseFare: "₱13" },
-    { id: 2, code: "01K", route: "Urgello - Parkmall", area: "Central Area", baseFare: "₱13" },
-    { id: 3, code: "02B", route: "South Bus Terminal - Colon", area: "South Area", baseFare: "₱13" },
-    { id: 4, code: "03A", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
-    { id: 5, code: "03B", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
-    { id: 6, code: "03L", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
-    { id: 7, code: "03Q", route: "SM - Ayala", area: "Central Area", baseFare: "₱13" },
-    { id: 8, code: "04B", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
-    { id: 9, code: "04H", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
-    { id: 10, code: "04I", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
-    { id: 11, code: "04L", route: "Lahug, Plaza Housing - Ayala", area: "Central Area", baseFare: "₱13" },
-    { id: 12, code: "04M", route: "Lahug - Ayala", area: "Central Area", baseFare: "₱13" },
-    { id: 13, code: "06B", route: "Guadalupe - Carbon", area: "Central Area", baseFare: "₱13" },
-    { id: 14, code: "06C", route: "Guadalupe - Carbon", area: "Central Area", baseFare: "₱13" },
-    { id: 15, code: "06G", route: "Guadalupe - C Padilla", area: "Central Area", baseFare: "₱13" },
-    { id: 16, code: "06H", route: "Guadalupe - SM", area: "Central Area", baseFare: "₱13" },
-    { id: 17, code: "07B", route: "Banawa - Carbon", area: "Central Area", baseFare: "₱13" },
-    { id: 18, code: "08F", route: "Alumnos - SM", area: "Central Area", baseFare: "₱13" },
-    { id: 19, code: "08G", route: "Alumnos - Colon", area: "Central Area", baseFare: "₱13" },
-    { id: 20, code: "09C", route: "Basak - Colon", area: "South Area", baseFare: "₱15" },
-    { id: 21, code: "09F", route: "Basak - Piaridel", area: "South Area", baseFare: "₱15" },
-    { id: 22, code: "09G", route: "Basak - Colon", area: "South Area", baseFare: "₱15" },
-    { id: 23, code: "10F", route: "Bulacao - Colon", area: "South Area", baseFare: "₱15" },
-    { id: 24, code: "10G", route: "Pardo - Magallanes", area: "South Area", baseFare: "₱15" },
-    { id: 25, code: "10H", route: "Bulacao - SM", area: "South Area", baseFare: "₱15" },
-    { id: 26, code: "10M", route: "Bulacao - SM", area: "South Area", baseFare: "₱15" },
-    { id: 27, code: "11A", route: "Inayawan - Colon", area: "South Area", baseFare: "₱15" },
-    { id: 28, code: "12D", route: "Labangon - Colon", area: "South Area", baseFare: "₱15" },
-    { id: 29, code: "12G", route: "Labangon - SM", area: "South Area", baseFare: "₱15" },
-    { id: 30, code: "12I", route: "Labangon - SM", area: "South Area", baseFare: "₱15" },
-    { id: 31, code: "12L", route: "Labangon - Ayala", area: "South Area", baseFare: "₱15" },
-    { id: 32, code: "13B", route: "Talamban - Carbon", area: "North Area", baseFare: "₱18" },
-    { id: 33, code: "13C", route: "Talamban - Colon", area: "North Area", baseFare: "₱18" },
-    { id: 34, code: "13H", route: "Pit-os - Mandaue Public Market", area: "North Area", baseFare: "₱18" },
-    { id: 35, code: "14D", route: "Ayala - Colon", area: "Central Area", baseFare: "₱13" },
-    { id: 36, code: "17B", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
-    { id: 37, code: "17C", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
-    { id: 38, code: "17D", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
-    { id: 39, code: "20A", route: "Mandaue - Ayala", area: "North Area", baseFare: "₱15" },
-    { id: 40, code: "21A", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
-    { id: 41, code: "22A", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
-    { id: 42, code: "22D", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
-    { id: 43, code: "22I", route: "Mandaue - Gaisano Country Mall", area: "North Area", baseFare: "₱15" },
-    { id: 44, code: "23-", route: "Parkmall", area: "North Area", baseFare: "₱15" },
-    { id: 45, code: "23D", route: "Parkmall - Opon", area: "North Area", baseFare: "₱15" },
-    { id: 46, code: "62B", route: "Pit-os - Carbon", area: "North Area", baseFare: "₱18" },
-    { id: 47, code: "MI-01A", route: "Mactan", area: "North Area", baseFare: "₱18" },
-    { id: 48, code: "MI-02B", route: "Mandaue - Parkmall", area: "North Area", baseFare: "₱15" },
-    { id: 49, code: "MI-03A", route: "Cordova - Lapu Lapu", area: "North Area", baseFare: "₱18" },
-    { id: 50, code: "MI-03B", route: "Mactan", area: "North Area", baseFare: "₱18" },
-    { id: 51, code: "MI-04A", route: "Mactan - Tamiya", area: "North Area", baseFare: "₱18" },
-    { id: 52, code: "MI-04B", route: "Mactan", area: "North Area", baseFare: "₱18" },
-    { id: 53, code: "MI-05A", route: "Mactan - Opon", area: "North Area", baseFare: "₱18" }
-  ];
+  const allRoutes = [
+      { id: 1, code: "01C", route: "Private - Colon", area: "Central Area", baseFare: "₱13" },
+      { id: 2, code: "01K", route: "Urgello - Parkmall", area: "Central Area", baseFare: "₱13" },
+      { id: 3, code: "02B", route: "South Bus Terminal - Colon", area: "South Area", baseFare: "₱13" },
+      { id: 4, code: "03A", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
+      { id: 5, code: "03B", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
+      { id: 6, code: "03L", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
+      { id: 7, code: "03Q", route: "SM - Ayala", area: "Central Area", baseFare: "₱13" },
+      { id: 8, code: "04B", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
+      { id: 9, code: "04H", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
+      { id: 10, code: "04I", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
+      { id: 11, code: "04L", route: "Lahug, Plaza Housing - Ayala", area: "Central Area", baseFare: "₱13" },
+      { id: 12, code: "04M", route: "Lahug - Ayala", area: "Central Area", baseFare: "₱13" },
+      { id: 13, code: "06B", route: "Guadalupe - Carbon", area: "Central Area", baseFare: "₱13" },
+      { id: 14, code: "06C", route: "Guadalupe - Carbon", area: "Central Area", baseFare: "₱13" },
+      { id: 15, code: "06G", route: "Guadalupe - C Padilla", area: "Central Area", baseFare: "₱13" },
+      { id: 16, code: "06H", route: "Guadalupe - SM", area: "Central Area", baseFare: "₱13" },
+      { id: 17, code: "07B", route: "Banawa - Carbon", area: "Central Area", baseFare: "₱13" },
+      { id: 18, code: "08F", route: "Alumnos - SM", area: "Central Area", baseFare: "₱13" },
+      { id: 19, code: "08G", route: "Alumnos - Colon", area: "Central Area", baseFare: "₱13" },
+      { id: 20, code: "09C", route: "Basak - Colon", area: "South Area", baseFare: "₱15" },
+      { id: 21, code: "09F", route: "Basak - Piaridel", area: "South Area", baseFare: "₱15" },
+      { id: 22, code: "09G", route: "Basak - Colon", area: "South Area", baseFare: "₱15" },
+      { id: 23, code: "10F", route: "Bulacao - Colon", area: "South Area", baseFare: "₱15" },
+      { id: 24, code: "10G", route: "Pardo - Magallanes", area: "South Area", baseFare: "₱15" },
+      { id: 25, code: "10H", route: "Bulacao - SM", area: "South Area", baseFare: "₱15" },
+      { id: 26, code: "10M", route: "Bulacao - SM", area: "South Area", baseFare: "₱15" },
+      { id: 27, code: "11A", route: "Inayawan - Colon", area: "South Area", baseFare: "₱15" },
+      { id: 28, code: "12D", route: "Labangon - Colon", area: "South Area", baseFare: "₱15" },
+      { id: 29, code: "12G", route: "Labangon - SM", area: "South Area", baseFare: "₱15" },
+      { id: 30, code: "12I", route: "Labangon - SM", area: "South Area", baseFare: "₱15" },
+      { id: 31, code: "12L", route: "Labangon - Ayala", area: "South Area", baseFare: "₱15" },
+      { id: 32, code: "13B", route: "Talamban - Carbon", area: "North Area", baseFare: "₱18" },
+      { id: 33, code: "13C", route: "Talamban - Colon", area: "North Area", baseFare: "₱18" },
+      { id: 34, code: "13H", route: "Pit-os - Mandaue Public Market", area: "North Area", baseFare: "₱18" },
+      { id: 35, code: "14D", route: "Ayala - Colon", area: "Central Area", baseFare: "₱13" },
+      { id: 36, code: "17B", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
+      { id: 37, code: "17C", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
+      { id: 38, code: "17D", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
+      { id: 39, code: "20A", route: "Mandaue - Ayala", area: "North Area", baseFare: "₱15" },
+      { id: 40, code: "21A", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
+      { id: 41, code: "22A", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
+      { id: 42, code: "22D", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
+      { id: 43, code: "22I", route: "Mandaue - Gaisano Country Mall", area: "North Area", baseFare: "₱15" },
+      { id: 44, code: "23-", route: "Parkmall", area: "North Area", baseFare: "₱15" },
+      { id: 45, code: "23D", route: "Parkmall - Opon", area: "North Area", baseFare: "₱15" },
+      { id: 46, code: "62B", route: "Pit-os - Carbon", area: "North Area", baseFare: "₱18" },
+      { id: 47, code: "MI-01A", route: "Mactan", area: "North Area", baseFare: "₱18" },
+      { id: 48, code: "MI-02B", route: "Mandaue - Parkmall", area: "North Area", baseFare: "₱15" },
+      { id: 49, code: "MI-03A", route: "Cordova - Lapu Lapu", area: "North Area", baseFare: "₱18" },
+      { id: 50, code: "MI-03B", route: "Mactan", area: "North Area", baseFare: "₱18" },
+      { id: 51, code: "MI-04A", route: "Mactan - Tamiya", area: "North Area", baseFare: "₱18" },
+      { id: 52, code: "MI-04B", route: "Mactan", area: "North Area", baseFare: "₱18" },
+      { id: 53, code: "MI-05A", route: "Mactan - Opon", area: "North Area", baseFare: "₱18" }
+    ];
 
   const routeInfo = allRoutes.find(r => r.code === code);
   const details = routeDetails[code] || {
@@ -802,6 +803,30 @@ const allRoutes = [
                 </div>
               </div>
             </div>
+
+            {/* Route Map Container */}
+            <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+              <div className="p-6 border-b flex items-center justify-between">
+                <h3 className="font-semibold text-lg flex items-center gap-2">
+                  <MapPin className="w-5 h-5 text-green-500" />
+                  Route Map
+                </h3>
+                <button
+                  onClick={() => setMapEnlarged(true)}
+                  className="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors text-sm font-medium"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                  </svg>
+                  Enlarge Map
+                </button>
+              </div>
+              <div className="bg-gray-50 border-2 border-dashed border-gray-300 h-64 flex flex-col items-center justify-center text-gray-400">
+                <MapPin className="w-16 h-16 mb-3" />
+                <p className="text-lg font-medium">Map Preview</p>
+                <p className="text-sm">Click "Enlarge Map" to view full route</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -861,6 +886,36 @@ const allRoutes = [
                 >
                   Submit Feedback
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Enlarged Map Modal */}
+      {mapEnlarged && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl w-full max-w-6xl h-[80vh] flex flex-col">
+            <div className="p-6 border-b flex items-center justify-between">
+              <h2 className="text-2xl font-bold flex items-center gap-2">
+                <MapPin className="w-6 h-6 text-green-500" />
+                Route {selectedRoute.code} - {selectedRoute.name}
+              </h2>
+              <button
+                onClick={() => setMapEnlarged(false)}
+                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <XCircle className="w-6 h-6 text-gray-600" />
+              </button>
+            </div>
+            <div className="flex-1 p-6 overflow-auto">
+              <div className="bg-gray-50 border-2 border-dashed border-gray-300 h-full flex flex-col items-center justify-center text-gray-400">
+                <MapPin className="w-24 h-24 mb-4" />
+                <p className="text-2xl font-medium mb-2">Interactive Route Map</p>
+                <p className="text-sm">Map integration coming soon</p>
+                <p className="text-xs mt-2 text-gray-500">
+                  This will display the full route with all stops and navigation features
+                </p>
               </div>
             </div>
           </div>
