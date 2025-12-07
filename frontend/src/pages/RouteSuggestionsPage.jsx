@@ -2,21 +2,22 @@ import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { MdLocationOn, MdAccessTime, MdAttachMoney, MdStar } from "react-icons/md";
 import Navbar from "../components/layout/Navbar";
-import { searchRoutes } from "../services/routesApi";
+import { getAllRoutes } from "../services/routesApi";
 
 const RouteSuggestionsPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const searchQuery = searchParams.get('query') || '';
+  const fromLocation = searchParams.get('from') || '';
+  const toLocation = searchParams.get('to') || '';
 
   const [loading, setLoading] = useState(false);
   const [routes, setRoutes] = useState([]);
   const [error, setError] = useState(null);
 
-  // Fetch routes from backend
+  // Fetch and filter routes
   useEffect(() => {
-    const fetchRoutes = async () => {
-      if (!searchQuery) {
+    const fetchAndFilterRoutes = async () => {
+      if (!fromLocation || !toLocation) {
         setRoutes([]);
         return;
       }
@@ -24,8 +25,13 @@ const RouteSuggestionsPage = () => {
       try {
         setLoading(true);
         setError(null);
-        const data = await searchRoutes(searchQuery);
-        setRoutes(data);
+
+        // Get all routes
+        const allRoutes = await getAllRoutes();
+
+        // Filter routes that contain both stops
+        const matchingRoutes = findRoutesWithStops(allRoutes, fromLocation, toLocation);
+        setRoutes(matchingRoutes);
       } catch (err) {
         console.error('Search error:', err);
         setError(err.message);
@@ -35,8 +41,43 @@ const RouteSuggestionsPage = () => {
       }
     };
 
-    fetchRoutes();
-  }, [searchQuery]);
+    fetchAndFilterRoutes();
+  }, [fromLocation, toLocation]);
+
+  const findRoutesWithStops = (allRoutes, source, dest) => {
+    const sourceLower = source.toLowerCase().trim();
+    const destLower = dest.toLowerCase().trim();
+
+    return allRoutes.filter(route => {
+      // Check if route has stops
+      if (!route.stops || route.stops.length === 0) return false;
+
+      // Find indices of source and destination in stops array
+      const sourceIndex = route.stops.findIndex(stop =>
+        stop.toLowerCase().includes(sourceLower) || sourceLower.includes(stop.toLowerCase())
+      );
+      const destIndex = route.stops.findIndex(stop =>
+        stop.toLowerCase().includes(destLower) || destLower.includes(stop.toLowerCase())
+      );
+
+      // Both stops must exist and source must come before destination
+      return sourceIndex !== -1 && destIndex !== -1 && sourceIndex < destIndex;
+    }).map(route => {
+      // Calculate stops between source and destination
+      const sourceIndex = route.stops.findIndex(stop =>
+        stop.toLowerCase().includes(sourceLower) || sourceLower.includes(stop.toLowerCase())
+      );
+      const destIndex = route.stops.findIndex(stop =>
+        stop.toLowerCase().includes(destLower) || destLower.includes(stop.toLowerCase())
+      );
+
+      return {
+        ...route,
+        stopsInBetween: destIndex - sourceIndex - 1,
+        relevantStops: route.stops.slice(sourceIndex, destIndex + 1)
+      };
+    });
+  };
 
   const handleRouteClick = (code) => {
     navigate(`/routes/${code}`);
@@ -65,13 +106,18 @@ const RouteSuggestionsPage = () => {
           <h1 className="text-3xl md:text-4xl font-bold mb-3">
             Route Suggestions
           </h1>
-          <p className="text-base opacity-95">
-            {searchQuery ? (
-              <>Search results for: <span className="font-semibold">"{searchQuery}"</span></>
-            ) : (
-              "Enter a location or route code to search"
-            )}
-          </p>
+          {fromLocation && toLocation ? (
+            <div className="flex items-center gap-2 text-base opacity-95 flex-wrap">
+              <span>Routes from</span>
+              <span className="font-semibold bg-white/20 px-3 py-1 rounded-full">{fromLocation}</span>
+              <span>to</span>
+              <span className="font-semibold bg-white/20 px-3 py-1 rounded-full">{toLocation}</span>
+            </div>
+          ) : (
+            <p className="text-base opacity-95">
+              Enter locations to search for routes
+            </p>
+          )}
         </div>
       </div>
 
@@ -84,7 +130,7 @@ const RouteSuggestionsPage = () => {
             <div className="flex items-center justify-center py-20">
               <div className="text-center">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mx-auto mb-4"></div>
-                <p className="text-gray-600">Searching for routes...</p>
+                <p className="text-gray-600">Finding best routes...</p>
               </div>
             </div>
           )}
@@ -98,34 +144,49 @@ const RouteSuggestionsPage = () => {
           )}
 
           {/* No Search Query */}
-          {!loading && !searchQuery && !error && (
+          {!loading && (!fromLocation || !toLocation) && !error && (
             <div className="bg-white rounded-2xl py-20 px-10 text-center border-2 border-dashed border-gray-300">
               <div className="text-6xl mb-6 opacity-50">🔍</div>
               <h2 className="text-2xl font-bold text-gray-900 mb-3">
                 Start Searching
               </h2>
-              <p className="text-base text-gray-600 max-w-md mx-auto">
-                Use the search bar above to find routes by code, name, or location
+              <p className="text-base text-gray-600 max-w-md mx-auto mb-6">
+                Go back to the home page and enter your locations to find routes
               </p>
+              <button
+                onClick={() => navigate('/dashboard')}
+                className="px-6 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors font-medium"
+              >
+                Go to Home
+              </button>
             </div>
           )}
 
           {/* No Results Found */}
-          {!loading && searchQuery && routes.length === 0 && !error && (
+          {!loading && fromLocation && toLocation && routes.length === 0 && !error && (
             <div className="bg-white rounded-2xl py-20 px-10 text-center border-2 border-dashed border-gray-300">
               <div className="text-6xl mb-6 opacity-50">😕</div>
               <h2 className="text-2xl font-bold text-gray-900 mb-3">
-                No Routes Found
+                No Direct Routes Found
               </h2>
               <p className="text-base text-gray-600 max-w-md mx-auto mb-6">
-                We couldn't find any routes matching "<span className="font-semibold">{searchQuery}</span>"
+                We couldn't find any direct routes from <span className="font-semibold text-green-600">{fromLocation}</span> to <span className="font-semibold text-green-600">{toLocation}</span>.
+                Try searching with different location names or check individual routes.
               </p>
-              <button
-                onClick={() => navigate('/routes')}
-                className="px-6 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors font-medium"
-              >
-                Browse All Routes
-              </button>
+              <div className="flex gap-3 justify-center">
+                <button
+                  onClick={() => navigate('/dashboard')}
+                  className="px-6 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors font-medium"
+                >
+                  New Search
+                </button>
+                <button
+                  onClick={() => navigate('/routes')}
+                  className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
+                >
+                  Browse All Routes
+                </button>
+              </div>
             </div>
           )}
 
@@ -167,7 +228,7 @@ const RouteSuggestionsPage = () => {
                     </div>
 
                     {/* Route Details Grid */}
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-4 mb-4">
                       {/* Distance */}
                       <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center flex-shrink-0">
@@ -201,33 +262,48 @@ const RouteSuggestionsPage = () => {
                         </div>
                       </div>
 
-                      {/* Total Stops */}
+                      {/* Stops in Between */}
                       <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center flex-shrink-0">
                           <MdLocationOn className="text-xl text-purple-600" />
                         </div>
                         <div>
-                          <p className="text-xs text-gray-500 font-medium">Total Stops</p>
-                          <p className="text-base font-bold text-gray-900">{route.totalStops || 0} stops</p>
+                          <p className="text-xs text-gray-500 font-medium">Stops Between</p>
+                          <p className="text-base font-bold text-gray-900">{route.stopsInBetween} {route.stopsInBetween === 1 ? 'stop' : 'stops'}</p>
                         </div>
+                      </div>
+                    </div>
+
+                    {/* Route Path */}
+                    <div className="pt-4 border-t border-gray-200">
+                      <p className="text-xs font-semibold text-gray-600 mb-2">Route Path:</p>
+                      <div className="flex items-center gap-2 text-xs text-gray-600 flex-wrap">
+                        <span className="font-semibold text-green-600">{route.relevantStops[0]}</span>
+                        <span>→</span>
+                        {route.stopsInBetween > 0 && (
+                          <>
+                            <span className="text-gray-400">({route.stopsInBetween} {route.stopsInBetween === 1 ? 'stop' : 'stops'})</span>
+                            <span>→</span>
+                          </>
+                        )}
+                        <span className="font-semibold text-green-600">{route.relevantStops[route.relevantStops.length - 1]}</span>
                       </div>
                     </div>
 
                     {/* Footer */}
                     <div className="mt-4 pt-4 border-t border-gray-200">
-                      <p className="text-sm text-gray-500 text-center">
-                        Tap to view full route details and stops
+                      <p className="text-xs text-gray-500 text-center">
+                        Tap to view full route details and all stops
                       </p>
                     </div>
                   </div>
                 ))}
-              </div>
-            </>
-          )}
-        </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
-  );
+  </div>
+ );
 };
-
 export default RouteSuggestionsPage;

@@ -63,14 +63,17 @@ const Navbar = () => {
   const handleSearch = (e) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      navigate(`/route-suggestions?query=${encodeURIComponent(searchQuery.trim())}`);
+      // Navigate directly to route details page (won't save to recent searches)
+      navigate(`/routes/${encodeURIComponent(searchQuery.trim())}`);
       setShowSuggestions(false);
+      setSearchQuery(""); // Clear search after navigation
     }
   };
 
   const handleSuggestionClick = (suggestion) => {
-    setSearchQuery(suggestion.routeCode);
+    setSearchQuery("");
     setShowSuggestions(false);
+    // Navigate directly to route details (won't save to recent searches)
     navigate(`/routes/${suggestion.routeCode}`);
   };
 

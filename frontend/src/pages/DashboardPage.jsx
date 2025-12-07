@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { MdLocationOn, MdMyLocation, MdStar, MdSwapVert } from "react-icons/md";
+import { MdLocationOn, MdMyLocation, MdStar, MdSwapVert, MdDelete } from "react-icons/md";
 import Navbar from "../components/layout/Navbar";
 import { getAllRoutes } from "../services/routesApi";
 
@@ -9,10 +9,8 @@ const DashboardPage = () => {
   const [currentLocation, setCurrentLocation] = useState("");
   const [destination, setDestination] = useState("");
   const [allRoutes, setAllRoutes] = useState([]);
-  const [filteredRoutes, setFilteredRoutes] = useState([]);
-  const [showResults, setShowResults] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [recentSearches] = useState([]); // Empty by default
+  const [recentSearches, setRecentSearches] = useState([]);
 
   // Sample popular routes data
   const popularRoutes = [
@@ -30,7 +28,7 @@ const DashboardPage = () => {
     { id: 12, code: "MI-02B", route: "Mandaue - Parkmall", distance: "7.9 km", fare: "₱15", rating: 5.0 },
   ];
 
-  // Fetch all routes on component mount
+  // Load recent searches from localStorage on mount
   useEffect(() => {
     const fetchRoutes = async () => {
       try {
@@ -41,7 +39,71 @@ const DashboardPage = () => {
       }
     };
     fetchRoutes();
+    loadRecentSearches();
   }, []);
+
+  // Load recent searches from localStorage
+  const loadRecentSearches = () => {
+    try {
+      const saved = localStorage.getItem('recentSearches');
+      if (saved) {
+        setRecentSearches(JSON.parse(saved));
+      }
+    } catch (error) {
+      console.error('Error loading recent searches:', error);
+    }
+  };
+
+  // Save a new search to localStorage
+  const saveRecentSearch = (from, to) => {
+    try {
+      const newSearch = {
+        id: Date.now(),
+        from,
+        to,
+        timestamp: new Date().toISOString()
+      };
+
+      // Get existing searches
+      const saved = localStorage.getItem('recentSearches');
+      let searches = saved ? JSON.parse(saved) : [];
+
+      // Remove duplicate if exists
+      searches = searches.filter(s =>
+        !(s.from.toLowerCase() === from.toLowerCase() && s.to.toLowerCase() === to.toLowerCase())
+      );
+
+      // Add new search at the beginning
+      searches.unshift(newSearch);
+
+      // Keep only last 5 searches
+      searches = searches.slice(0, 5);
+
+      localStorage.setItem('recentSearches', JSON.stringify(searches));
+      setRecentSearches(searches);
+    } catch (error) {
+      console.error('Error saving recent search:', error);
+    }
+  };
+
+  // Delete a recent search
+  const deleteRecentSearch = (id) => {
+    try {
+      const updated = recentSearches.filter(s => s.id !== id);
+      localStorage.setItem('recentSearches', JSON.stringify(updated));
+      setRecentSearches(updated);
+    } catch (error) {
+      console.error('Error deleting recent search:', error);
+    }
+  };
+
+  // Clear all recent searches
+  const clearAllSearches = () => {
+    if (window.confirm('Are you sure you want to clear all recent searches?')) {
+      localStorage.removeItem('recentSearches');
+      setRecentSearches([]);
+    }
+  };
 
   const handleFindRoutes = (e) => {
     e.preventDefault();
@@ -51,56 +113,21 @@ const DashboardPage = () => {
       return;
     }
 
-    setLoading(true);
-    setShowResults(true);
+    // Save to recent searches
+    saveRecentSearch(currentLocation.trim(), destination.trim());
 
-    // Find routes that contain both stops
-    const matchingRoutes = findRoutesWithStops(currentLocation, destination);
-    setFilteredRoutes(matchingRoutes);
-    setLoading(false);
-
-    // Scroll to results
-    setTimeout(() => {
-      document.getElementById("results-section")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-      });
-    }, 100);
+    // Navigate to route suggestions page with query parameters
+    navigate(`/route-suggestions?from=${encodeURIComponent(currentLocation.trim())}&to=${encodeURIComponent(destination.trim())}`);
   };
 
-  const findRoutesWithStops = (source, dest) => {
-    const sourceLower = source.toLowerCase().trim();
-    const destLower = dest.toLowerCase().trim();
-
-    return allRoutes.filter(route => {
-      // Check if route has stops
-      if (!route.stops || route.stops.length === 0) return false;
-
-      // Find indices of source and destination in stops array
-      const sourceIndex = route.stops.findIndex(stop =>
-        stop.toLowerCase().includes(sourceLower) || sourceLower.includes(stop.toLowerCase())
-      );
-      const destIndex = route.stops.findIndex(stop =>
-        stop.toLowerCase().includes(destLower) || destLower.includes(stop.toLowerCase())
-      );
-
-      // Both stops must exist and source must come before destination
-      return sourceIndex !== -1 && destIndex !== -1 && sourceIndex < destIndex;
-    }).map(route => {
-      // Calculate stops between source and destination
-      const sourceIndex = route.stops.findIndex(stop =>
-        stop.toLowerCase().includes(sourceLower) || sourceLower.includes(stop.toLowerCase())
-      );
-      const destIndex = route.stops.findIndex(stop =>
-        stop.toLowerCase().includes(destLower) || destLower.includes(stop.toLowerCase())
-      );
-
-      return {
-        ...route,
-        stopsInBetween: destIndex - sourceIndex - 1,
-        relevantStops: route.stops.slice(sourceIndex, destIndex + 1)
-      };
-    });
+  // Handle clicking on a recent search
+  const handleRecentSearchClick = (from, to) => {
+    setCurrentLocation(from);
+    setDestination(to);
+    // Auto-submit after a brief moment
+    setTimeout(() => {
+      navigate(`/route-suggestions?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+    }, 100);
   };
 
   const handleSwapLocations = () => {
@@ -112,8 +139,6 @@ const DashboardPage = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          // In a real app, you'd reverse geocode the coordinates
-          // For now, just show a message
           alert("Location feature: This would use your GPS coordinates to find the nearest stop");
         },
         (error) => {
@@ -220,116 +245,20 @@ const DashboardPage = () => {
       <div className="px-6 py-16">
         <div className="max-w-7xl mx-auto">
 
-          {/* Search Results */}
-          {showResults && (
-            <section id="results-section" className="mb-12">
-              <div className="mb-6">
-                <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
-                  <span className="text-3xl">🚍</span> Search Results
-                </h2>
-                <p className="text-sm text-gray-600 mt-2">
-                  Routes from <span className="font-semibold text-green-600">{currentLocation}</span> to <span className="font-semibold text-green-600">{destination}</span>
-                </p>
-              </div>
-
-              {loading ? (
-                <div className="flex items-center justify-center py-20">
-                  <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mx-auto mb-4"></div>
-                    <p className="text-gray-600">Finding best routes...</p>
-                  </div>
-                </div>
-              ) : filteredRoutes.length === 0 ? (
-                <div className="bg-white border-2 border-dashed border-gray-300 rounded-xl py-12 px-6 text-center">
-                  <div className="text-6xl mb-4">😕</div>
-                  <p className="text-lg font-semibold text-gray-600 mb-2">
-                    No direct routes found
-                  </p>
-                  <p className="text-sm text-gray-500 max-w-md mx-auto">
-                    Try searching with different location names or check the stops in individual routes
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {filteredRoutes.map((route) => (
-                    <div
-                      key={route.id}
-                      onClick={() => handleRouteClick(route.routeCode)}
-                      className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-lg hover:border-green-500 transition-all cursor-pointer"
-                    >
-                      {/* Route Header */}
-                      <div className="flex items-start justify-between mb-4">
-                        <div>
-                          <span className="inline-block bg-green-500 text-white px-4 py-1.5 rounded-full text-sm font-bold mb-2">
-                            {route.routeCode}
-                          </span>
-                          <h3 className="text-lg font-bold text-gray-900">
-                            {route.routeName}
-                          </h3>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <MdStar className="text-yellow-400 text-lg" />
-                          <span className="text-sm font-semibold text-gray-700">
-                            {route.rating?.toFixed(1) || '5.0'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Route Details */}
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-600">Distance:</span>
-                          <span className="font-semibold text-gray-900">{route.distance}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-600">Travel Time:</span>
-                          <span className="font-semibold text-gray-900">{route.travelTime}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-600">Fare:</span>
-                          <span className="font-bold text-green-600 text-base">{route.baseFare}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-600">Stops in between:</span>
-                          <span className="font-semibold text-gray-900">{route.stopsInBetween} {route.stopsInBetween === 1 ? 'stop' : 'stops'}</span>
-                        </div>
-                      </div>
-
-                      {/* Relevant Stops */}
-                      <div className="mt-4 pt-4 border-t border-gray-200">
-                        <p className="text-xs font-semibold text-gray-600 mb-2">Route Path:</p>
-                        <div className="flex items-center gap-2 text-xs text-gray-600">
-                          <span className="font-semibold text-green-600">{route.relevantStops[0]}</span>
-                          <span>→</span>
-                          {route.stopsInBetween > 0 && (
-                            <>
-                              <span className="text-gray-400">({route.stopsInBetween} {route.stopsInBetween === 1 ? 'stop' : 'stops'})</span>
-                              <span>→</span>
-                            </>
-                          )}
-                          <span className="font-semibold text-green-600">{route.relevantStops[route.relevantStops.length - 1]}</span>
-                        </div>
-                      </div>
-
-                      {/* Footer */}
-                      <div className="mt-4 pt-4 border-t border-gray-200">
-                        <p className="text-xs text-gray-500 text-center">
-                          Click to view full route details
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-
           {/* Recent Searches */}
           <section className="mb-12">
-            <div className="mb-6">
+            <div className="mb-6 flex items-center justify-between">
               <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-3">
                 <span className="text-3xl">🕐</span> Recent Searches
               </h2>
+              {recentSearches.length > 0 && (
+                <button
+                  onClick={clearAllSearches}
+                  className="text-sm text-red-600 hover:text-red-700 font-medium hover:underline"
+                >
+                  Clear All
+                </button>
+              )}
             </div>
 
             {recentSearches.length === 0 ? (
@@ -342,14 +271,38 @@ const DashboardPage = () => {
                 </p>
               </div>
             ) : (
-              <div className="flex flex-wrap gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {recentSearches.map((search) => (
-                  <span
+                  <div
                     key={search.id}
-                    className="px-4 py-2 bg-gray-100 rounded-full text-sm text-gray-700 font-medium"
+                    className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md hover:border-green-500 transition-all group"
                   >
-                    {search.text}
-                  </span>
+                    <div className="flex items-start justify-between gap-3">
+                      <div
+                        className="flex-1 cursor-pointer"
+                        onClick={() => handleRecentSearchClick(search.from, search.to)}
+                      >
+                        <div className="flex items-center gap-2 text-sm mb-2">
+                          <MdLocationOn className="text-green-600 flex-shrink-0" />
+                          <span className="font-semibold text-gray-900 truncate">{search.from}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm">
+                          <MdLocationOn className="text-blue-600 flex-shrink-0" />
+                          <span className="font-semibold text-gray-900 truncate">{search.to}</span>
+                        </div>
+                        <p className="text-xs text-gray-400 mt-2">
+                          {new Date(search.timestamp).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => deleteRecentSearch(search.id)}
+                        className="text-gray-400 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100"
+                        title="Delete search"
+                      >
+                        <MdDelete className="text-lg" />
+                      </button>
+                    </div>
+                  </div>
                 ))}
               </div>
             )}

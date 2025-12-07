@@ -1,3 +1,8 @@
+DELETE FROM routes;
+
+-- Reset auto-increment (optional)
+ALTER TABLE routes AUTO_INCREMENT = 1;
+
 INSERT INTO routes (route_code, route_name, area, base_fare, distance, travel_time, schedule, total_stops, stops, rating) VALUES
 ('01C', 'Private - Colon', 'Central Area', '₱13', '5.2 km', '20-25 minutes', '5:00 AM - 9:00 PM', 15,
 '["University of San Carlos South Campus", "J Alcantara", "Metro Colon", "Leon Kilat ST", "Colonnade Supermarket", "Gaisano Main", "University of Visayas", "Colon Obelisk", "MJ Cuenco Ave", "Tiburcio", "Padilla St.", "B Benidicto St.", "General Maxilom Ave St.", "Pier 3", "Pier 4"]', 5.0),
