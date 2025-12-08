@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, MapPin, Star, Heart, MessageSquare, Clock, CheckCircle, XCircle } from "lucide-react";
+import { ArrowLeft, MapPin, Star, Heart, MessageSquare, Clock, CheckCircle, XCircle, Trash2, Edit2 } from "lucide-react";
 import Navbar from "../components/layout/Navbar";
 import { addFavorite, removeFavorite, checkFavorite } from "../services/favoritesApi";
+import { getRouteReviews, addReview, deleteReview, updateReview, getRouteRating } from "../services/reviewsApi";
 
 // Alert Component
 const Alert = ({ message, type = "success", onClose }) => {
@@ -463,7 +464,6 @@ const routeDetails = {
 const RouteDetailsPage = () => {
   const { code } = useParams();
   const navigate = useNavigate();
-  const [showMap, setShowMap] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
@@ -473,7 +473,15 @@ const RouteDetailsPage = () => {
   const [alerts, setAlerts] = useState([]);
   const [mapEnlarged, setMapEnlarged] = useState(false);
 
-  // Alert functions
+  // Review states
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [routeRating, setRouteRating] = useState(5.0);
+  const [totalReviews, setTotalReviews] = useState(0);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [editingReview, setEditingReview] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+
   const showAlert = (message, type = "success") => {
     const id = Date.now();
     setAlerts(prev => [...prev, { id, message, type }]);
@@ -483,69 +491,67 @@ const RouteDetailsPage = () => {
     setAlerts(prev => prev.filter(alert => alert.id !== id));
   };
 
-  const allRoutes = [
-      { id: 1, code: "01C", route: "Private - Colon", area: "Central Area", baseFare: "₱13" },
-      { id: 2, code: "01K", route: "Urgello - Parkmall", area: "Central Area", baseFare: "₱13" },
-      { id: 3, code: "02B", route: "South Bus Terminal - Colon", area: "South Area", baseFare: "₱13" },
-      { id: 4, code: "03A", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
-      { id: 5, code: "03B", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
-      { id: 6, code: "03L", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
-      { id: 7, code: "03Q", route: "SM - Ayala", area: "Central Area", baseFare: "₱13" },
-      { id: 8, code: "04B", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
-      { id: 9, code: "04H", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
-      { id: 10, code: "04I", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
-      { id: 11, code: "04L", route: "Lahug, Plaza Housing - Ayala", area: "Central Area", baseFare: "₱13" },
-      { id: 12, code: "04M", route: "Lahug - Ayala", area: "Central Area", baseFare: "₱13" },
-      { id: 13, code: "06B", route: "Guadalupe - Carbon", area: "Central Area", baseFare: "₱13" },
-      { id: 14, code: "06C", route: "Guadalupe - Carbon", area: "Central Area", baseFare: "₱13" },
-      { id: 15, code: "06G", route: "Guadalupe - C Padilla", area: "Central Area", baseFare: "₱13" },
-      { id: 16, code: "06H", route: "Guadalupe - SM", area: "Central Area", baseFare: "₱13" },
-      { id: 17, code: "07B", route: "Banawa - Carbon", area: "Central Area", baseFare: "₱13" },
-      { id: 18, code: "08F", route: "Alumnos - SM", area: "Central Area", baseFare: "₱13" },
-      { id: 19, code: "08G", route: "Alumnos - Colon", area: "Central Area", baseFare: "₱13" },
-      { id: 20, code: "09C", route: "Basak - Colon", area: "South Area", baseFare: "₱15" },
-      { id: 21, code: "09F", route: "Basak - Piaridel", area: "South Area", baseFare: "₱15" },
-      { id: 22, code: "09G", route: "Basak - Colon", area: "South Area", baseFare: "₱15" },
-      { id: 23, code: "10F", route: "Bulacao - Colon", area: "South Area", baseFare: "₱15" },
-      { id: 24, code: "10G", route: "Pardo - Magallanes", area: "South Area", baseFare: "₱15" },
-      { id: 25, code: "10H", route: "Bulacao - SM", area: "South Area", baseFare: "₱15" },
-      { id: 26, code: "10M", route: "Bulacao - SM", area: "South Area", baseFare: "₱15" },
-      { id: 27, code: "11A", route: "Inayawan - Colon", area: "South Area", baseFare: "₱15" },
-      { id: 28, code: "12D", route: "Labangon - Colon", area: "South Area", baseFare: "₱15" },
-      { id: 29, code: "12G", route: "Labangon - SM", area: "South Area", baseFare: "₱15" },
-      { id: 30, code: "12I", route: "Labangon - SM", area: "South Area", baseFare: "₱15" },
-      { id: 31, code: "12L", route: "Labangon - Ayala", area: "South Area", baseFare: "₱15" },
-      { id: 32, code: "13B", route: "Talamban - Carbon", area: "North Area", baseFare: "₱18" },
-      { id: 33, code: "13C", route: "Talamban - Colon", area: "North Area", baseFare: "₱18" },
-      { id: 34, code: "13H", route: "Pit-os - Mandaue Public Market", area: "North Area", baseFare: "₱18" },
-      { id: 35, code: "14D", route: "Ayala - Colon", area: "Central Area", baseFare: "₱13" },
-      { id: 36, code: "17B", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
-      { id: 37, code: "17C", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
-      { id: 38, code: "17D", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
-      { id: 39, code: "20A", route: "Mandaue - Ayala", area: "North Area", baseFare: "₱15" },
-      { id: 40, code: "21A", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
-      { id: 41, code: "22A", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
-      { id: 42, code: "22D", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
-      { id: 43, code: "22I", route: "Mandaue - Gaisano Country Mall", area: "North Area", baseFare: "₱15" },
-      { id: 44, code: "23-", route: "Parkmall", area: "North Area", baseFare: "₱15" },
-      { id: 45, code: "23D", route: "Parkmall - Opon", area: "North Area", baseFare: "₱15" },
-      { id: 46, code: "62B", route: "Pit-os - Carbon", area: "North Area", baseFare: "₱18" },
-      { id: 47, code: "MI-01A", route: "Mactan", area: "North Area", baseFare: "₱18" },
-      { id: 48, code: "MI-02B", route: "Mandaue - Parkmall", area: "North Area", baseFare: "₱15" },
-      { id: 49, code: "MI-03A", route: "Cordova - Lapu Lapu", area: "North Area", baseFare: "₱18" },
-      { id: 50, code: "MI-03B", route: "Mactan", area: "North Area", baseFare: "₱18" },
-      { id: 51, code: "MI-04A", route: "Mactan - Tamiya", area: "North Area", baseFare: "₱18" },
-      { id: 52, code: "MI-04B", route: "Mactan", area: "North Area", baseFare: "₱18" },
-      { id: 53, code: "MI-05A", route: "Mactan - Opon", area: "North Area", baseFare: "₱18" }
-    ];
+const allRoutes = [
+    { id: 1, code: "01C", route: "Private - Colon", area: "Central Area", baseFare: "₱13" },
+    { id: 2, code: "01K", route: "Urgello - Parkmall", area: "Central Area", baseFare: "₱13" },
+    { id: 3, code: "02B", route: "South Bus Terminal - Colon", area: "South Area", baseFare: "₱13" },
+    { id: 4, code: "03A", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 5, code: "03B", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 6, code: "03L", route: "Mabolo - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 7, code: "03Q", route: "SM - Ayala", area: "Central Area", baseFare: "₱13" },
+    { id: 8, code: "04B", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 9, code: "04H", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 10, code: "04I", route: "Lahug, Plaza Housing - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 11, code: "04L", route: "Lahug, Plaza Housing - Ayala", area: "Central Area", baseFare: "₱13" },
+    { id: 12, code: "04M", route: "Lahug - Ayala", area: "Central Area", baseFare: "₱13" },
+    { id: 13, code: "06B", route: "Guadalupe - Carbon", area: "Central Area", baseFare: "₱13" },
+    { id: 14, code: "06C", route: "Guadalupe - Carbon", area: "Central Area", baseFare: "₱13" },
+    { id: 15, code: "06G", route: "Guadalupe - C Padilla", area: "Central Area", baseFare: "₱13" },
+    { id: 16, code: "06H", route: "Guadalupe - SM", area: "Central Area", baseFare: "₱13" },
+    { id: 17, code: "07B", route: "Banawa - Carbon", area: "Central Area", baseFare: "₱13" },
+    { id: 18, code: "08F", route: "Alumnos - SM", area: "Central Area", baseFare: "₱13" },
+    { id: 19, code: "08G", route: "Alumnos - Colon", area: "Central Area", baseFare: "₱13" },
+    { id: 20, code: "09C", route: "Basak - Colon", area: "South Area", baseFare: "₱15" },
+    { id: 21, code: "09F", route: "Basak - Piaridel", area: "South Area", baseFare: "₱15" },
+    { id: 22, code: "09G", route: "Basak - Colon", area: "South Area", baseFare: "₱15" },
+    { id: 23, code: "10F", route: "Bulacao - Colon", area: "South Area", baseFare: "₱15" },
+    { id: 24, code: "10G", route: "Pardo - Magallanes", area: "South Area", baseFare: "₱15" },
+    { id: 25, code: "10H", route: "Bulacao - SM", area: "South Area", baseFare: "₱15" },
+    { id: 26, code: "10M", route: "Bulacao - SM", area: "South Area", baseFare: "₱15" },
+    { id: 27, code: "11A", route: "Inayawan - Colon", area: "South Area", baseFare: "₱15" },
+    { id: 28, code: "12D", route: "Labangon - Colon", area: "South Area", baseFare: "₱15" },
+    { id: 29, code: "12G", route: "Labangon - SM", area: "South Area", baseFare: "₱15" },
+    { id: 30, code: "12I", route: "Labangon - SM", area: "South Area", baseFare: "₱15" },
+    { id: 31, code: "12L", route: "Labangon - Ayala", area: "South Area", baseFare: "₱15" },
+    { id: 32, code: "13B", route: "Talamban - Carbon", area: "North Area", baseFare: "₱18" },
+    { id: 33, code: "13C", route: "Talamban - Colon", area: "North Area", baseFare: "₱18" },
+    { id: 34, code: "13H", route: "Pit-os - Mandaue Public Market", area: "North Area", baseFare: "₱18" },
+    { id: 35, code: "14D", route: "Ayala - Colon", area: "Central Area", baseFare: "₱13" },
+    { id: 36, code: "17B", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 37, code: "17C", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 38, code: "17D", route: "Apas Lahug - Carbon", area: "North Area", baseFare: "₱13" },
+    { id: 39, code: "20A", route: "Mandaue - Ayala", area: "North Area", baseFare: "₱15" },
+    { id: 40, code: "21A", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
+    { id: 41, code: "22A", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
+    { id: 42, code: "22D", route: "Mandaue - Cathedral", area: "North Area", baseFare: "₱15" },
+    { id: 43, code: "22I", route: "Mandaue - Gaisano Country Mall", area: "North Area", baseFare: "₱15" },
+    { id: 44, code: "23-", route: "Parkmall", area: "North Area", baseFare: "₱15" },
+    { id: 45, code: "23D", route: "Parkmall - Opon", area: "North Area", baseFare: "₱15" },
+    { id: 46, code: "62B", route: "Pit-os - Carbon", area: "North Area", baseFare: "₱18" },
+    { id: 47, code: "MI-01A", route: "Mactan", area: "North Area", baseFare: "₱18" },
+    { id: 48, code: "MI-02B", route: "Mandaue - Parkmall", area: "North Area", baseFare: "₱15" },
+    { id: 49, code: "MI-03A", route: "Cordova - Lapu Lapu", area: "North Area", baseFare: "₱18" },
+    { id: 50, code: "MI-03B", route: "Mactan", area: "North Area", baseFare: "₱18" },
+    { id: 51, code: "MI-04A", route: "Mactan - Tamiya", area: "North Area", baseFare: "₱18" },
+    { id: 52, code: "MI-04B", route: "Mactan", area: "North Area", baseFare: "₱18" },
+    { id: 53, code: "MI-05A", route: "Mactan - Opon", area: "North Area", baseFare: "₱18" }
+  ];
 
   const routeInfo = allRoutes.find(r => r.code === code);
   const details = routeDetails[code] || {
     stops: ["Start Point", "Stop 1", "Stop 2", "Stop 3", "End Point"],
     schedule: "5:00 AM - 10:00 PM",
     distance: "7.5 km",
-    rating: 5.0,
-    reviews: [],
     travelTime: "15-20 minutes"
   };
 
@@ -556,6 +562,33 @@ const RouteDetailsPage = () => {
     fare: routeInfo?.baseFare || "₱13",
     ...details
   };
+
+  useEffect(() => {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    setCurrentUser(user);
+  }, []);
+
+  useEffect(() => {
+    const fetchReviewsAndRating = async () => {
+      try {
+        setReviewsLoading(true);
+
+        const reviewsData = await getRouteReviews(code);
+        setReviews(reviewsData);
+
+        const ratingData = await getRouteRating(code);
+        setRouteRating(ratingData.averageRating);
+        setTotalReviews(ratingData.totalReviews);
+      } catch (error) {
+        console.error("Error fetching reviews:", error);
+        showAlert("Failed to load reviews", "error");
+      } finally {
+        setReviewsLoading(false);
+      }
+    };
+
+    fetchReviewsAndRating();
+  }, [code]);
 
   useEffect(() => {
     const checkIfFavorited = async () => {
@@ -604,7 +637,7 @@ const RouteDetailsPage = () => {
     }
   };
 
-  const handleSubmitFeedback = () => {
+  const handleSubmitReview = async () => {
     if (rating === 0) {
       showAlert("Please select a rating", "error");
       return;
@@ -613,17 +646,93 @@ const RouteDetailsPage = () => {
       showAlert("Please enter a comment", "error");
       return;
     }
-    showAlert("Thank you for your feedback!", "success");
-    setFeedbackOpen(false);
-    setRating(0);
-    setComment("");
+
+    try {
+      setSubmittingReview(true);
+
+      if (editingReview) {
+        const updatedReview = await updateReview(editingReview.id, {
+          rating,
+          comment: comment.trim(),
+        });
+
+        setReviews(prev =>
+          prev.map(r => r.id === editingReview.id ? updatedReview : r)
+        );
+        showAlert("Review updated successfully!", "success");
+      } else {
+        const newReview = await addReview({
+          routeCode: code,
+          rating,
+          comment: comment.trim(),
+          userName: currentUser?.name || "Anonymous User",
+        });
+
+        setReviews(prev => [newReview, ...prev]);
+        showAlert("Thank you for your feedback!", "success");
+      }
+
+      const ratingData = await getRouteRating(code);
+      setRouteRating(ratingData.averageRating);
+      setTotalReviews(ratingData.totalReviews);
+
+      setFeedbackOpen(false);
+      setRating(0);
+      setComment("");
+      setEditingReview(null);
+    } catch (error) {
+      console.error("Error submitting review:", error);
+      showAlert(error.message || "Failed to submit review", "error");
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const handleEditReview = (review) => {
+    setEditingReview(review);
+    setRating(review.rating);
+    setComment(review.comment);
+    setFeedbackOpen(true);
+  };
+
+  const handleDeleteReview = async (reviewId) => {
+    if (!window.confirm("Are you sure you want to delete this review?")) {
+      return;
+    }
+
+    try {
+      await deleteReview(reviewId);
+      setReviews(prev => prev.filter(r => r.id !== reviewId));
+
+      const ratingData = await getRouteRating(code);
+      setRouteRating(ratingData.averageRating);
+      setTotalReviews(ratingData.totalReviews);
+
+      showAlert("Review deleted successfully!", "success");
+    } catch (error) {
+      console.error("Error deleting review:", error);
+      showAlert(error.message || "Failed to delete review", "error");
+    }
+  };
+
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffInMs = now - date;
+    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
+
+    if (diffInDays === 0) return "Today";
+    if (diffInDays === 1) return "Yesterday";
+    if (diffInDays < 7) return `${diffInDays} days ago`;
+    if (diffInDays < 30) return `${Math.floor(diffInDays / 7)} weeks ago`;
+    if (diffInDays < 365) return `${Math.floor(diffInDays / 30)} months ago`;
+    return date.toLocaleDateString();
   };
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
 
-      {/* Render alerts */}
       {alerts.map(alert => (
         <Alert
           key={alert.id}
@@ -668,8 +777,8 @@ const RouteDetailsPage = () => {
 
             <div className="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-lg">
               <Star className="w-5 h-5 fill-yellow-300 text-yellow-300" />
-              <span className="font-bold text-lg">{selectedRoute.rating}</span>
-              <span className="text-sm">/5.0</span>
+              <span className="font-bold text-lg">{routeRating.toFixed(1)}</span>
+              <span className="text-sm">/5.0 ({totalReviews} {totalReviews === 1 ? 'review' : 'reviews'})</span>
             </div>
           </div>
         </div>
@@ -712,42 +821,76 @@ const RouteDetailsPage = () => {
               <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
                 <h2 className="font-bold text-2xl flex items-center gap-2">
                   <MessageSquare className="w-6 h-6 text-green-500" />
-                  User Reviews
+                  User Reviews ({totalReviews})
                 </h2>
                 <button
-                  onClick={() => setFeedbackOpen(true)}
+                  onClick={() => {
+                    setEditingReview(null);
+                    setRating(0);
+                    setComment("");
+                    setFeedbackOpen(true);
+                  }}
                   className="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors text-sm font-medium"
                 >
                   <MessageSquare className="w-4 h-4" />
                   Write Review
                 </button>
               </div>
-              <div className="space-y-6 max-h-[400px] overflow-y-auto pr-2">
-                {selectedRoute.reviews.length > 0 ? (
-                  selectedRoute.reviews.map((review, index) => (
-                    <div key={index} className="pb-6 last:pb-0 border-b last:border-0">
-                      <div className="flex items-start gap-4">
-                        <div className="w-10 h-10 rounded-full bg-green-500 text-white flex items-center justify-center font-bold flex-shrink-0">
-                          {review.user.charAt(0)}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-                            <span className="font-semibold">{review.user}</span>
-                            <div className="flex items-center gap-1">
-                              {Array.from({ length: review.rating }).map((_, i) => (
-                                <Star key={i} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                              ))}
-                            </div>
+
+              {reviewsLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
+                </div>
+              ) : (
+                <div className="space-y-6 max-h-[400px] overflow-y-auto pr-2">
+                  {reviews.length > 0 ? (
+                    reviews.map((review) => (
+                      <div key={review.id} className="pb-6 last:pb-0 border-b last:border-0">
+                        <div className="flex items-start gap-4">
+                          <div className="w-10 h-10 rounded-full bg-green-500 text-white flex items-center justify-center font-bold flex-shrink-0">
+                            {review.userName?.charAt(0).toUpperCase() || 'U'}
                           </div>
-                          <p className="text-gray-600">{review.comment}</p>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+                              <div className="flex items-center gap-3">
+                                <span className="font-semibold">{review.userName || 'Anonymous'}</span>
+                                <span className="text-xs text-gray-500">{formatDate(review.createdAt)}</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                {Array.from({ length: review.rating }).map((_, i) => (
+                                  <Star key={i} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                                ))}
+                              </div>
+                            </div>
+                            <p className="text-gray-600 mb-2">{review.comment}</p>
+
+                            {currentUser?.id === review.userId && (
+                              <div className="flex items-center gap-2 mt-2">
+                                <button
+                                  onClick={() => handleEditReview(review)}
+                                  className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 transition-colors"
+                                >
+                                  <Edit2 className="w-3 h-3" />
+                                  Edit
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteReview(review.id)}
+                                  className="flex items-center gap-1 text-xs text-red-600 hover:text-red-700 transition-colors"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  Delete
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-center text-gray-500 py-8">No reviews yet. Be the first to review!</p>
-                )}
-              </div>
+                    ))
+                  ) : (
+                    <p className="text-center text-gray-500 py-8">No reviews yet. Be the first to review!</p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -768,7 +911,12 @@ const RouteDetailsPage = () => {
                 {favoriteLoading ? "Loading..." : isFavorite ? "Remove from Favorites" : "Add to Favorites"}
               </button>
               <button
-                onClick={() => setFeedbackOpen(true)}
+                onClick={() => {
+                  setEditingReview(null);
+                  setRating(0);
+                  setComment("");
+                  setFeedbackOpen(true);
+                }}
                 className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-green-500 text-white hover:bg-green-600 transition-colors font-medium"
               >
                 <MessageSquare className="w-5 h-5" />
@@ -776,7 +924,7 @@ const RouteDetailsPage = () => {
               </button>
             </div>
 
-            {/* Route Information */}
+
             <div className="bg-white rounded-xl border border-gray-200 p-6">
               <h3 className="font-semibold mb-4 text-lg">Route Information</h3>
               <div className="space-y-4">
@@ -804,7 +952,6 @@ const RouteDetailsPage = () => {
               </div>
             </div>
 
-            {/* Route Map Container */}
             <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
               <div className="p-6 border-b flex items-center justify-between">
                 <h3 className="font-semibold text-lg flex items-center gap-2">
@@ -836,8 +983,12 @@ const RouteDetailsPage = () => {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl max-w-md w-full">
             <div className="p-6 border-b">
-              <h2 className="text-2xl font-bold">Give Feedback</h2>
-              <p className="text-gray-600 mt-1">Share your experience with Route {selectedRoute.code}</p>
+              <h2 className="text-2xl font-bold">
+                {editingReview ? 'Edit Review' : 'Give Feedback'}
+              </h2>
+              <p className="text-gray-600 mt-1">
+                {editingReview ? 'Update your review' : 'Share your experience'} for Route {selectedRoute.code}
+              </p>
             </div>
             <div className="p-6 space-y-6">
               <div>
@@ -849,6 +1000,7 @@ const RouteDetailsPage = () => {
                       type="button"
                       onClick={() => setRating(star)}
                       className="transition-transform hover:scale-110"
+                      disabled={submittingReview}
                     >
                       <Star
                         className={`w-8 h-8 ${
@@ -866,7 +1018,8 @@ const RouteDetailsPage = () => {
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   rows={4}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                  disabled={submittingReview}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 disabled:bg-gray-100"
                 />
               </div>
               <div className="flex gap-3">
@@ -875,16 +1028,19 @@ const RouteDetailsPage = () => {
                     setFeedbackOpen(false);
                     setRating(0);
                     setComment("");
+                    setEditingReview(null);
                   }}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+                  disabled={submittingReview}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={handleSubmitFeedback}
-                  className="flex-1 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors font-medium"
+                  onClick={handleSubmitReview}
+                  disabled={submittingReview}
+                  className="flex-1 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors font-medium disabled:opacity-50"
                 >
-                  Submit Feedback
+                  {submittingReview ? 'Submitting...' : editingReview ? 'Update Review' : 'Submit Feedback'}
                 </button>
               </div>
             </div>
@@ -933,7 +1089,6 @@ const RouteDetailsPage = () => {
             opacity: 1;
           }
         }
-
         .animate-slide-in {
           animation: slide-in 0.3s ease-out;
         }
@@ -941,5 +1096,4 @@ const RouteDetailsPage = () => {
     </div>
   );
 };
-
 export default RouteDetailsPage;

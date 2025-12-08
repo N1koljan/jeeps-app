@@ -11,6 +11,7 @@ import {
 } from "react-icons/md";
 import Navbar from "../components/layout/Navbar";
 import { getUserProfile, updateUserProfile, logoutUser } from "../services/userApi";
+import { getUserFavoritesCount, getUserReviewsCount, getUserReviews } from "../services/statsApi";
 
 const ProfilePage = () => {
   const navigate = useNavigate();
@@ -48,15 +49,16 @@ const ProfilePage = () => {
     darkMode: false,
   });
 
-  // Activity data - default to 0
-  const activityData = {
+  // Activity data - fetch from backend (removed routesSearched)
+  const [activityData, setActivityData] = useState({
     favoriteRoutes: 0,
     reviewsGiven: 0,
-    routesSearched: 0,
-  };
+  });
+  const [loadingStats, setLoadingStats] = useState(true);
 
-  // Feedback history - empty by default
-  const feedbackHistory = [];
+  // Feedback history - fetch from backend
+  const [feedbackHistory, setFeedbackHistory] = useState([]);
+  const [loadingFeedback, setLoadingFeedback] = useState(false);
 
   // Auto-hide success/error messages after 5 seconds
   useEffect(() => {
@@ -107,6 +109,80 @@ const ProfilePage = () => {
 
     fetchProfile();
   }, [navigate]);
+
+  // Fetch user reviews/feedback when modal opens
+  useEffect(() => {
+    const fetchFeedback = async () => {
+      if (showFeedbackModal) {
+        try {
+          setLoadingFeedback(true);
+          const reviews = await getUserReviews();
+          setFeedbackHistory(reviews);
+        } catch (error) {
+          console.error('Failed to fetch feedback:', error);
+          setFeedbackHistory([]);
+        } finally {
+          setLoadingFeedback(false);
+        }
+      }
+    };
+
+    fetchFeedback();
+  }, [showFeedbackModal]);
+
+  // Fetch activity stats (removed route searches)
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        setLoadingStats(true);
+        console.log('Starting to fetch stats...');
+
+        // Fetch favorites count
+        let favoritesCount = 0;
+        try {
+          favoritesCount = await getUserFavoritesCount();
+          console.log('Favorites count:', favoritesCount);
+        } catch (error) {
+          console.error('Failed to fetch favorites:', error);
+          // Continue with default value
+        }
+
+        // Fetch reviews count
+        let reviewsCount = 0;
+        try {
+          reviewsCount = await getUserReviewsCount();
+          console.log('Reviews count:', reviewsCount);
+        } catch (error) {
+          console.error('Failed to fetch reviews:', error);
+          // Continue with default value
+        }
+
+        // Update state with all counts
+        setActivityData({
+          favoriteRoutes: favoritesCount,
+          reviewsGiven: reviewsCount,
+        });
+
+        console.log('Stats updated successfully:', {
+          favoriteRoutes: favoritesCount,
+          reviewsGiven: reviewsCount,
+        });
+      } catch (err) {
+        console.error('Unexpected error fetching stats:', err);
+        // Keep default values (0)
+      } finally {
+        setLoadingStats(false);
+      }
+    };
+
+    // Only fetch stats if user is loaded
+    if (userData.id) {
+      console.log('User ID found, fetching stats for user:', userData.id);
+      fetchStats();
+    } else {
+      console.log('No user ID, skipping stats fetch');
+    }
+  }, [userData.id]);
 
   const handleEditProfile = async (e) => {
     e.preventDefault();
@@ -359,35 +435,33 @@ const ProfilePage = () => {
               </div>
             </div>
 
-            {/* Activity Section */}
+            {/* Activity Section - Routes Searched removed */}
             <div className="bg-white rounded-xl p-6 border border-gray-200">
               <h3 className="text-lg font-bold text-gray-900 mb-4">Activity</h3>
-              <div className="flex flex-col gap-4">
-                <div className="flex justify-between items-center py-3 border-b border-gray-200">
-                  <span className="text-sm text-gray-600 font-medium">
-                    Favorite Routes
-                  </span>
-                  <span className="text-xl font-bold text-green-600">
-                    {activityData.favoriteRoutes}
-                  </span>
+              {loadingStats ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
                 </div>
-                <div className="flex justify-between items-center py-3 border-b border-gray-200">
-                  <span className="text-sm text-gray-600 font-medium">
-                    Reviews Given
-                  </span>
-                  <span className="text-xl font-bold text-green-600">
-                    {activityData.reviewsGiven}
-                  </span>
+              ) : (
+                <div className="flex flex-col gap-4">
+                  <div className="flex justify-between items-center py-3 border-b border-gray-200">
+                    <span className="text-sm text-gray-600 font-medium">
+                      Favorite Routes
+                    </span>
+                    <span className="text-xl font-bold text-green-600">
+                      {activityData.favoriteRoutes}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-3">
+                    <span className="text-sm text-gray-600 font-medium">
+                      Reviews Given
+                    </span>
+                    <span className="text-xl font-bold text-green-600">
+                      {activityData.reviewsGiven}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between items-center py-3">
-                  <span className="text-sm text-gray-600 font-medium">
-                    Routes Searched
-                  </span>
-                  <span className="text-xl font-bold text-green-600">
-                    {activityData.routesSearched}
-                  </span>
-                </div>
-              </div>
+              )}
             </div>
           </div>
 
@@ -697,7 +771,11 @@ const ProfilePage = () => {
               </button>
             </div>
             <div className="p-6 flex flex-col gap-4 min-h-[200px]">
-              {feedbackHistory.length === 0 ? (
+              {loadingFeedback ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
+                </div>
+              ) : feedbackHistory.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-15 text-center">
                   <p className="text-base font-semibold text-gray-600 mb-2">
                     No feedback yet
@@ -723,7 +801,7 @@ const ProfilePage = () => {
                       </p>
                       <div className="flex justify-between items-center">
                         <span className="text-xs text-gray-600">
-                          {feedback.date}
+                          {new Date(feedback.date).toLocaleDateString()}
                         </span>
                         <div className="flex gap-0.5">
                           {renderStars(feedback.rating)}

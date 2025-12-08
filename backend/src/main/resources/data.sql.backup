@@ -1,3 +1,4 @@
+DELETE FROM reviews;
 DELETE FROM routes;
 
 -- Reset auto-increment (optional)
