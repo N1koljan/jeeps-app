@@ -491,6 +491,110 @@ const RouteDetailsPage = () => {
     setAlerts(prev => prev.filter(alert => alert.id !== id));
   };
 
+// Place this inside the RouteDetailsPage component function
+
+const ROUTE_MAP_URLS = {
+  // IMPORTANT: Replace these examples with your actual Google My Maps embed URLs
+  // The value is the full 'src' URL from the iframe code you copied earlier
+  "01C": "https://www.google.com/maps/d/embed?mid=1udJAbXcrlDrIbbqur2pPe8PHpIajsgE&hl=en&ehbc=2E312F",
+  "01K": "https://www.google.com/maps/d/embed?mid=1qOq_P4jOS4cx0eqDKOG2wfC_mrelVnU&ehbc=2E312F",
+  "02B": "https://www.google.com/maps/d/embed?mid=1Wz-J5tnWF7Cd6oRN5CErRSW1Q1nJwcQ&ehbc=2E312F",
+  // ... continue for all your route codes
+  "03A": "https://www.google.com/maps/d/embed?mid=1zY4I8ct3XsogIHgI8nfZgSko3nfFMvg&hl=en&ehbc=2E312F",
+  "03B": "https://www.google.com/maps/d/embed?mid=1mzbXD9qpOOM0FiNO_K7TQ-VQCQgFmDo&hl=en&ehbc=2E312F",
+  "03L": "https://www.google.com/maps/d/embed?mid=1yFfVLLnmOFosghJhB25YwduVvfywzOY&hl=en&ehbc=2E312F",
+  "03Q": "https://www.google.com/maps/d/embed?mid=14nztVryga9htlmn95ZG6COhoURYKGWE&ehbc=2E312F",
+  "04B": "https://www.google.com/maps/d/embed?mid=1hxAkBqVh6P2jCgmb9pG8wu8IjQ06awQ&hl=en&ehbc=2E312F",
+  "04H": "https://www.google.com/maps/d/embed?mid=1RUKDWzULjM2-D8MG0CII9eZo82_m6II&hl=en&ehbc=2E312F",
+  "04I": "https://www.google.com/maps/d/embed?mid=1_p59sUzd-GMv4AzbbnIUFQ-ap62DElU&ehbc=2E312F",
+  "04L": "https://www.google.com/maps/d/embed?mid=101BY90R26AKQIOZ-fMHq2u5caknDbsA&ehbc=2E312F",
+  "04M": "https://www.google.com/maps/d/embed?mid=1bt0emULUtXKwVoRz9GLwagX9RrLMfpI&hl=en&ehbc=2E312F",
+  "06B": "https://www.google.com/maps/d/embed?mid=1NevXNFCjcT2JE0Br4fCLC6HxeraauKE&ehbc=2E312F",
+"06C": "https://www.google.com/maps/d/embed?mid=1i0ns3IyP9hDPN4QrZ47Yq46MC_IXu24&ehbc=2E312F",
+"06G": "https://www.google.com/maps/d/embed?mid=1lcF9WWsRnRB_rxmHnhjwy_-dIRl4hyk&ehbc=2E312F",
+"06H": "https://www.google.com/maps/d/embed?mid=1pptdcqRmHbdxBMR7VEJpi0oIh6GR8_A&ehbc=2E312F",
+
+"07B": "https://www.google.com/maps/d/embed?mid=1Krx-gQwWhdsVlmQebGp7Hl72ndgFyq8&hl=en&ehbc=2E312F",
+
+"08F": "https://www.google.com/maps/embed?pb=!1m52!1m12!1m3!1d31404.35519263552!2d123.90251000000002!3d10.298245000000003!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m37!3e0!4m5!1s0x33a9996cf04797bb%3A0xb91b3e68c6622f48!2sSM%20City%20Cebu!3m2!1d10.3114191!2d123.91781639999999!4m5!1s0x33a9996957a7a081%3A0xca5960c0a7287652!2sA.%20Soriano%20Ave%2C%20Cebu%20City%2C%206000%20Cebu!3m2!1d10.310769599999999!2d123.91428529999999!4m5!1s0x33a9996795ac9e63%3A0x116ca7a84f62a22e!2sG.%20Gaisano%20St%2C%20Cebu%20City%2C%206000%20Cebu!3m2!1d10.3042699!2d123.9089765!4m5!1s0x33a9995de858409b%3A0xd864035109904273!2sTiburcio%20Padilla%20St%2C%20Cebu%20City%2C%206000%20Cebu!3m2!1d10.3019728!2d123.9073451!4m5!1s0x33a9995ec63cd8e5%3A0x6fc61f9d65dbf7ed!2s59%20Sikatuna%20St%2C%20Cebu%20City%2C%206000%20Cebu!3m2!1d10.2999751!2d123.90325709999999!4m5!1s0x33a99bf8c722b725%3A0x96322b41e8c74001!2sCandido%20Padilla%20St%2C%20Cebu%20City%2C%206000%20Cebu!3m2!1d10.2929555!2d123.8859488!5e0!3m2!1sen!2sph!4v1765206200551!5m2!1sen!2sph",
+
+"08G": "https://www.google.com/maps/d/embed?mid=1DGwhDJ4aO7dlEj79HOuX3stpj5dBnNQ&hl=en&ehbc=2E312F",
+"09C": "https://www.google.com/maps/d/embed?mid=1fCSzBrmUNRYgogbe5wL8hhEq0uVfbgE&hl=en&ehbc=2E312F",
+"09F": "https://www.google.com/maps/d/embed?mid=17Y9Q8R_dHAQj0hPf31_p86xZvbCZ-RI&hl=en&ehbc=2E312F",
+"09G": "https://www.google.com/maps/d/embed?mid=1baVzdld5aICEQxRM70Z5lqjq1qa71vk&ehbc=2E312F",
+"10F": "https://www.google.com/maps/d/embed?mid=1vtvVb90_wEc0NG-x6I29uORrlfx5Ytg&ehbc=2E312F",
+
+"10G": "https://www.google.com/maps/d/embed?mid=1vtvVb90_wEc0NG-x6I29uORrlfx5Ytg&ehbc=2E312F",
+
+"10H": "https://www.google.com/maps/d/embed?mid=1bC-OFO37oyF2JzqqQ3sEZoCHgAgnjZk&ehbc=2E312F",
+
+"10M": "https://www.google.com/maps/d/embed?mid=1Cbg1H4VfXaPpog74gLJ8X5HmTgdUUNQ&ehbc=2E312F",
+
+"11A": "https://www.google.com/maps/d/embed?mid=1QAXMYQ7O1RopaH-TFLX7bk2-wgeu_Xo&hl=en&ehbc=2E312F",
+
+"12D": "https://www.google.com/maps/d/embed?mid=1xPukHUVwZhEoiWHAjGD5AjGa7jzQl2s&hl=en&ehbc=2E312F",
+
+"12G": "https://www.google.com/maps/d/embed?mid=1HEmp0ylyWxNgNbY3mqGSunFBW9T66CM&hl=en&ehbc=2E312F",
+
+"12I": "https://www.google.com/maps/d/embed?mid=1-3snVXyXvk4vx_R5I5LORuWwhbtyYqg&hl=en&ehbc=2E312F",
+
+"12L": "https://www.google.com/maps/d/embed?mid=18fE8FOcEjYz9ZtWYX4XtyQ34AbDOG9M&ehbc=2E312F",
+
+"13B": "https://www.google.com/maps/d/embed?mid=1oox-PAIXXltTe0uNrBpG4Zs8Pv09UvI&hl=en&ehbc=2E312F",
+
+"13C": "https://www.google.com/maps/d/embed?mid=1qm9eyNF3BLIbaAOzZWsK8wCIMYfQRGU&hl=en&ehbc=2E312F",
+
+"13H": "https://www.google.com/maps/d/embed?mid=1Es2H3fjEBn4kpmRlAuc3N24zCHzLWt4&hl=en&ehbc=2E312F",
+
+"14D": "https://www.google.com/maps/d/embed?mid=1pP48XmM8vFzaCgW-PjHPYAhAyeQc8Sg&hl=en&ehbc=2E312F",
+
+"17B": "https://www.google.com/maps/d/embed?mid=1W8w3_BdG5ML1_JC8TB7SCSqUAQrM4sE&hl=en&ehbc=2E312F",
+
+"17C": "https://www.google.com/maps/d/embed?mid=1PSjbdD_iYLApqVKVlNqduUkWnOLYVrs&hl=en&ehbc=2E312F",
+
+"17D": "https://www.google.com/maps/d/embed?mid=1Af0K_Ly3smXCpRCqxDtpeeuxNOs4AZI&hl=en&ehbc=2E312F",
+
+"20A": "https://www.google.com/maps/d/embed?mid=1Y0Qn4nx4caoD8gDfHRDoIWnPdARR47Q&hl=en&ehbc=2E312F",
+
+"21A": "https://www.google.com/maps/d/embed?mid=1uLDZpGQI7hiXVy-dbefnhSNYa87V_3Y&hl=en&ehbc=2E312F",
+
+"22A": "https://www.google.com/maps/d/embed?mid=1Pe3Cy0pII9l7w_bi53H9l68ULq2bw-k&hl=en&ehbc=2E312F",
+
+"22D": "https://www.google.com/maps/d/embed?mid=1kKqMi4QEh9mWKSlLrZNhxGruB6e4xSk&hl=en&ehbc=2E312F",
+
+"22I": "https://www.google.com/maps/d/embed?mid=1yLuBgk8XIyWsG4E1TwQox2Dp7nG6w68&hl=en&ehbc=2E312F",
+
+"23-": "https://www.google.com/maps/d/embed?mid=1u3dtDaRWtLEulVS4tSPeyy7UAvmzssU&hl=en&ehbc=2E312F",
+
+"23D": "https://www.google.com/maps/d/embed?mid=1FB-2xktxlpw2SsK2Pt_RvcdoLHGTnDA&hl=en&ehbc=2E312F",
+
+"62B": "https://www.google.com/maps/d/embed?mid=1V1GI8SMBS2OiN-e9KsGr_edRfbDjCNw&hl=en&ehbc=2E312F",
+
+"MI-01A": "https://www.google.com/maps/d/embed?mid=1NMbO-AwxkvN47TFsh79J8EgkulEETJg&hl=en&ehbc=2E312F",
+
+"MI-02B": "https://www.google.com/maps/d/embed?mid=1LUURqQuYf8pFCO_vafpjaLEu2voDySA&hl=en&ehbc=2E312F",
+
+"MI-03A": "https://www.google.com/maps/d/embed?mid=19E3Wc819Rw-eaTG-BI-GUCkOuqBHE90&hl=en&ehbc=2E312F",
+
+"MI-03B": "https://www.google.com/maps/d/embed?mid=1CvFq6qrYuSr82LzAmO6B_x_xIBwfqfY&hl=en&ehbc=2E312F",
+
+"MI-04A": "https://www.google.com/maps/d/embed?mid=1DzpTDl_PFYFu2a4a0OZk3kQbJq_pl0k&hl=en&ehbc=2E312F",
+
+"MI-04B": "https://www.google.com/maps/d/embed?mid=1fl4_05-ALW4ztK_AddHY_39mEP1GQVA&hl=en&ehbc=2E312F",
+
+"MI-05A": "https://www.google.com/maps/d/embed?mid=1smLaomnO10BVJztk2Iwyp2_zGnhq79w&hl=en&ehbc=2E312F"
+
+};
+
+// Get the specific map URL for the current route code
+const mapUrl = ROUTE_MAP_URLS[code] || "placeholder-url-for-missing-map";
+const isMapAvailable = mapUrl.startsWith("http");
+
+
+
+
+
+
 const allRoutes = [
     { id: 1, code: "01C", route: "Private - Colon", area: "Central Area", baseFare: "₱13" },
     { id: 2, code: "01K", route: "Urgello - Parkmall", area: "Central Area", baseFare: "₱13" },
@@ -952,28 +1056,47 @@ const allRoutes = [
               </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-              <div className="p-6 border-b flex items-center justify-between">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-green-500" />
-                  Route Map
-                </h3>
-                <button
-                  onClick={() => setMapEnlarged(true)}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors text-sm font-medium"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+         
+<div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <div className="p-6 border-b flex items-center justify-between">
+        <h3 className="font-semibold text-lg flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-green-500" />
+            Route Map
+        </h3>
+        {isMapAvailable && (
+            <button
+                onClick={() => setMapEnlarged(true)}
+                className="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors text-sm font-medium"
+            >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-                  </svg>
-                  Enlarge Map
-                </button>
-              </div>
-              <div className="bg-gray-50 border-2 border-dashed border-gray-300 h-64 flex flex-col items-center justify-center text-gray-400">
-                <MapPin className="w-16 h-16 mb-3" />
-                <p className="text-lg font-medium">Map Preview</p>
-                <p className="text-sm">Click "Enlarge Map" to view full route</p>
-              </div>
-            </div>
+                </svg>
+                Enlarge Map
+            </button>
+        )}
+    </div>
+
+    {isMapAvailable ? (
+        <iframe
+            src={mapUrl} // <-- DYNAMIC URL
+            title={`Route ${code} Map`}
+            width="100%"
+            height="256"
+            style={{ border: 0 }}
+            allowFullScreen=""
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+        ></iframe>
+    ) : (
+        <div className="bg-gray-50 border-2 border-dashed border-gray-300 h-64 flex flex-col items-center justify-center text-gray-400">
+            <MapPin className="w-16 h-16 mb-3" />
+            <p className="text-lg font-medium">Map Unavailable</p>
+            <p className="text-sm">Embed URL not found for route {code}</p>
+        </div>
+    )}
+</div>
+
+
           </div>
         </div>
       </div>
@@ -1064,16 +1187,27 @@ const allRoutes = [
                 <XCircle className="w-6 h-6 text-gray-600" />
               </button>
             </div>
-            <div className="flex-1 p-6 overflow-auto">
-              <div className="bg-gray-50 border-2 border-dashed border-gray-300 h-full flex flex-col items-center justify-center text-gray-400">
-                <MapPin className="w-24 h-24 mb-4" />
-                <p className="text-2xl font-medium mb-2">Interactive Route Map</p>
-                <p className="text-sm">Map integration coming soon</p>
-                <p className="text-xs mt-2 text-gray-500">
-                  This will display the full route with all stops and navigation features
-                </p>
-              </div>
-            </div>
+
+          <div className="flex-1 p-6 overflow-auto">
+              {isMapAvailable ? (
+                  <iframe
+                      src={mapUrl} // <-- DYNAMIC URL
+                      title={`Route ${code} Full Map`}
+                      width="100%"
+                      height="100%" // Set to 100% height to fill the modal body
+                      style={{ border: 0 }}
+                      allowFullScreen=""
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                  ></iframe>
+              ) : (
+                  <div className="bg-gray-50 border-2 border-dashed border-gray-300 h-full flex flex-col items-center justify-center text-gray-400">
+                      <MapPin className="w-24 h-24 mb-4" />
+                      <p className="text-2xl font-medium mb-2">Interactive Route Map</p>
+                      <p className="text-sm">Map URL not found for route {code}</p>
+                  </div>
+              )}
+          </div>
           </div>
         </div>
       )}
