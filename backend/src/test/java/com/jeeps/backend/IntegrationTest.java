@@ -45,7 +45,6 @@ public abstract class IntegrationTest {
         registry.add("spring.datasource.url", () -> DATABASE);
         registry.add("spring.datasource.username", () -> "postgres");
         registry.add("spring.datasource.password", () -> "postgres");
-        registry.add("spring.flyway.enabled", () -> "true");
     }
 
     @BeforeEach

@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jeeps.backend.BackendApplication;
 import com.jeeps.backend.TestDatabase;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -42,7 +41,7 @@ class MigrationTest {
 
     @Test
     void buildsANewDatabase() {
-        startBackend("--spring.flyway.enabled=true").close(); // Hibernate validates the entities while starting
+        startBackend().close(); // Hibernate validates the entities while starting
 
         assertThat(db.queryForObject("SHOW server_version", String.class)).startsWith("17.");
         assertThat(versions()).containsExactly("1 SQL", "2 SQL", "3 SQL", "4 SQL", "5 SQL", "6 SQL", "7 SQL");
@@ -58,7 +57,7 @@ class MigrationTest {
         Map<String, Object> before = snapshot();
         Object idCounter = db.queryForObject("SELECT last_value FROM routes_id_seq", Long.class);
 
-        startBackend("--spring.flyway.enabled=true", "--spring.flyway.baseline-on-migrate=true").close();
+        startBackend("--spring.flyway.baseline-on-migrate=true").close();
 
         assertThat(versions()).containsExactly("1 BASELINE", "2 SQL", "3 SQL", "4 SQL", "5 SQL", "6 SQL", "7 SQL");
         Map<String, Object> after = snapshot();
@@ -71,7 +70,7 @@ class MigrationTest {
         assertRouteData();
         assertRowLevelSecurity();
 
-        startBackend("--spring.flyway.enabled=true").close(); // the next start has nothing to do
+        startBackend().close(); // the next start has nothing to do
         assertThat(versions()).hasSize(7);
     }
 
@@ -126,7 +125,7 @@ class MigrationTest {
     @Test
     void refusesAnOldDatabaseWithoutTheOneTimeBaseline() throws Exception {
         createLiveCopy();
-        assertThatThrownBy(() -> flyway().load().migrate()).isInstanceOf(FlywayException.class).hasMessageContaining("non-empty schema");
+        assertThatThrownBy(this::startBackend).hasStackTraceContaining("non-empty schema");
         assertThat(count("pg_tables WHERE schemaname = 'public'")).isEqualTo(4);
     }
 
@@ -134,7 +133,7 @@ class MigrationTest {
     @Test
     void buildsANewDatabaseThatIsNotCompletelyEmpty() {
         db.execute("CREATE FUNCTION helper() RETURNS integer LANGUAGE sql AS 'SELECT 1'");
-        startBackend("--spring.flyway.enabled=true", "--spring.flyway.baseline-on-migrate=true", "--spring.flyway.baseline-version=0").close();
+        startBackend("--spring.flyway.baseline-on-migrate=true", "--spring.flyway.baseline-version=0").close();
         assertThat(versions()).startsWith("0 BASELINE", "1 SQL").endsWith("7 SQL");
         assertRouteData();
     }

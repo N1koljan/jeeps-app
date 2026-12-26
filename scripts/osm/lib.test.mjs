@@ -5,7 +5,7 @@ import {
   assemblePath, clusterByName, decodePolyline, encodePolyline, findPlace, haversine, inferStops, isStreetName, matchStrength,
   mergeInRow, nameKey, pairDirections, passes, placeInOrder, placeStops, routeThroughMembers,
 } from './lib.mjs';
-import { isGenericStopName, isOtherServiceStop, readLegacyRoutes } from './build.mjs';
+import { checkV5, isGenericStopName, isOtherServiceStop, readLegacyRoutes } from './build.mjs';
 import { withoutPersonalFields } from './fetch.mjs';
 import { findRide } from './report.mjs';
 
@@ -202,4 +202,11 @@ test('a ride must go in stop order', () => {
   const is = (n) => (s) => s.name === n;
   assert.equal(findRide(stops, is('A'), is('C')).from.i, 2);
   assert.equal(findRide(stops, is('C'), is('A')), null);
+});
+
+test('the build does not change the V5 migration that has already run', () => {
+  assert.throws(() => checkV5('old\n', 'new\n', false), /new migration/);
+  checkV5('same\r\n', 'same\n', false); // only the line ends differ
+  checkV5('old\n', 'new\n', true);
+  checkV5(null, 'new\n', false);
 });

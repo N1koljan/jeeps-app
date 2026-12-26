@@ -29,8 +29,8 @@ Out of scope: transfers, commuter verification, a new map, GPS location, visual 
 | V7 | Case-insensitive emails |
 
 - The existing database is baselined at V1, as a one-time setting on the first run only.
-- Flyway is off by default until the Supabase run is approved and succeeds. **After that, turn it on by default** so future migrations run normally.
-- Do not start the backend from this branch against Supabase before that run is approved.
+- The Supabase run (baseline at V1, then V2 to V7) is done. Flyway is now on by default and the baseline setting is off, so new migrations run on every start.
+- V1 to V7 and `afterMigrate.sql` are frozen. Every later change, also of route data, needs a new migration.
 - Tests always use an embedded PostgreSQL 17, never Supabase. Test both a fresh build and an upgrade from the current tables. Then `ddl-auto=validate`.
 - `flyway_schema_history` also gets RLS.
 - V4 fails with an error if route `23` already exists.

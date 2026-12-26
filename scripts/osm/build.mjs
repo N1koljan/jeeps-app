@@ -3,6 +3,7 @@
 //
 //   node scripts/osm/build.mjs
 //
+// Stops without writing anything when V5 would change: it has already run on the live database.
 // Writes data/generated/route-data.json, backend/src/main/resources/db/migration/V5__route_data.sql and docs/route-data-report.md
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -549,16 +550,28 @@ export function toOutput({ info, routes, stops }) {
   };
 }
 
-export async function run() {
+const V5 = path.join(ROOT, 'backend/src/main/resources/db/migration/V5__route_data.sql');
+
+/** V5 has run on the live database, and Flyway refuses to start when a migration that ran has changed. */
+export function checkV5(current, next, rewrite) {
+  if (current === null || rewrite || current.replaceAll('\r\n', '\n') === next) return;
+  throw new Error('Nothing was written: the new route data differs from V5__route_data.sql, which has already run on the live database. '
+    + 'Put the change in a new migration. Use --rewrite-v5 only to look at the difference, and do not commit it.');
+}
+
+export async function run({ rewriteV5 = false } = {}) {
   const data = await buildData();
   const output = toOutput(data);
+  const sql = renderSql(output);
+  const current = await readFile(V5, 'utf8').catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
+  checkV5(current, sql, rewriteV5);
   await mkdir(path.join(ROOT, 'data/generated'), { recursive: true });
   await writeFile(path.join(ROOT, 'data/generated/route-data.json'), `${JSON.stringify(output, null, 1)}\n`);
-  await writeFile(path.join(ROOT, 'backend/src/main/resources/db/migration/V5__route_data.sql'), renderSql(output));
+  if (current?.replaceAll('\r\n', '\n') !== sql) await writeFile(V5, sql);
   const crossCheck = await readFile(path.join(ROOT, 'scripts/osm/cross-check.md'), 'utf8');
   await writeFile(path.join(ROOT, 'docs/route-data-report.md'), renderReport(data, LIMITS, crossCheck.replaceAll('\r\n', '\n')));
   console.log(`${output.directions.length} directions, ${output.stops.length} stops, ${output.directions.reduce((n, d) => n + d.stops.length, 0)} route stops written`);
   return data;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await run();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await run({ rewriteV5: process.argv.includes('--rewrite-v5') });

@@ -23,4 +23,4 @@ Run from the repository root with Node 24. Nothing to install.
 
 Choices made by hand are in `scripts/osm/decisions.json`. The findings are in `docs/route-data-report.md`.
 
-The build also writes `backend/src/main/resources/db/migration/V5__route_data.sql`. Do not regenerate it after it has run on a database. Later changes need a new migration.
+The route data is in the migration `backend/src/main/resources/db/migration/V5__route_data.sql`, which has already run on the live database. The build therefore stops, without writing anything, when its result would differ from V5. Put later changes in a new migration. `--rewrite-v5` skips this check, only to look at the difference: do not commit the result.

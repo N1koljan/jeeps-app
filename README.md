@@ -68,7 +68,7 @@ Maven itself is not required: use the wrapper in `backend/`.
    ```
 
 You don't create any tables yourself. Flyway creates them, with the 53 routes,
-their stops and the fares, when the backend starts with `FLYWAY_ENABLED=true`
+their stops and the fares, when the backend starts
 (see [Database migrations](#3-database-migrations)).
 
 The migrations also turn on Row Level Security for every table, without
@@ -130,31 +130,20 @@ connects as the table owner, so it is not affected.
 ### 3. Database migrations
 
 The tables and the route data are in `backend/src/main/resources/db/migration`.
-Flyway runs what is missing when the backend starts, and never deletes users,
-favorites or reviews. It is **off by default** for now. Without it, the backend
-only checks that the tables fit, and stops if they do not.
+Flyway runs what is missing every time the backend starts, and never deletes
+users, favorites or reviews. A new, empty database needs no extra step.
 
-**New, empty database:** set the environment variable `FLYWAY_ENABLED=true` and
-start the backend. If Flyway says the schema is not empty although you made no
-tables, also set `FLYWAY_BASELINE_ON_MIGRATE=true` and
-`SPRING_FLYWAY_BASELINE_VERSION=0` for that first start.
-
-**Database made by an older version of JeePS (one time only):** make a backup
-first. Then start the backend once with both variables:
+**Database from before Flyway (once):** make a backup, then start the backend
+one time with this command from `backend`. It records the old tables as version 1 and runs the
+later versions. Start normally after that.
 
 ```powershell
-cd backend
-$env:FLYWAY_ENABLED = "true"
-$env:FLYWAY_BASELINE_ON_MIGRATE = "true"
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev" "-Dspring-boot.run.arguments=--spring.flyway.baseline-on-migrate=true"
 ```
 
-This records the existing tables as version 1 and runs versions 2 to 7. After
-it succeeds, remove `FLYWAY_BASELINE_ON_MIGRATE`:
-
-```powershell
-Remove-Item Env:FLYWAY_BASELINE_ON_MIGRATE
-```
+If Flyway says the schema is not empty although you made no tables, use the same
+command once with `--spring.flyway.baseline-version=0` added after a space,
+inside the last quotes.
 
 Never edit a migration that has run. Add a new one instead.
 
