@@ -31,7 +31,10 @@ jeeps-app/
 │       └── resources/
 │           ├── application.properties                  Shared config (no secrets)
 │           ├── application-dev.properties.example      Template for your local secrets
-│           └── data.sql.backup                         Route seed data
+│           └── db/migration/                           Flyway migrations: tables and route data
+├── data/                            Route data sources and generated route data
+├── docs/                            API contract (api.md), plans, route data report
+├── scripts/osm/                     Builds the route data from OpenStreetMap
 └── frontend/                        React + Vite app (port 5173)
     └── src/
         ├── components/              Shared UI (Navbar)
@@ -64,11 +67,11 @@ Maven itself is not required: use the wrapper in `backend/`.
    jdbc:postgresql://<pooler-host>:5432/postgres?sslmode=require
    ```
 
-You don't create any tables yourself. The backend creates them the first time
-it starts (`spring.jpa.hibernate.ddl-auto=update`).
+You don't create any tables yourself. Flyway creates them, with the 53 routes,
+their stops and the fares, when the backend starts with `FLYWAY_ENABLED=true`
+(see [Database migrations](#3-database-migrations)).
 
-Recommended once the tables exist: in **Table Editor**, enable Row Level
-Security on `users`, `routes`, `reviews` and `favorites` without adding
+The migrations also turn on Row Level Security for every table, without
 policies. This blocks access through Supabase's public Data API. The backend
 connects as the table owner, so it is not affected.
 
@@ -121,22 +124,50 @@ connects as the table owner, so it is not affected.
    Code: program argument `--spring.profiles.active=dev`).
 
 3. The API runs on `http://localhost:8080`. Check it with
-   `http://localhost:8080/api/routes` (returns `[]` until you load the seed data).
+   `http://localhost:8080/api/routes`. The endpoints are described in
+   [docs/api.md](docs/api.md).
 
-### 3. Seed data (optional)
+### 3. Database migrations
 
-`backend/src/main/resources/data.sql.backup` contains the jeepney routes. It is
-**not** loaded automatically (`spring.sql.init.mode=never`). Load it by hand
-after the backend has started once, so the tables exist:
+The tables and the route data are in `backend/src/main/resources/db/migration`.
+Flyway runs what is missing when the backend starts, and never deletes users,
+favorites or reviews. It is **off by default** for now. Without it, the backend
+only checks that the tables fit, and stops if they do not.
 
-> **Warning:** the script starts with `DELETE FROM reviews;` and
-> `DELETE FROM routes;`. It **deletes all existing routes and all reviews**
-> before inserting the routes again. Do not run it on a database whose data
-> you want to keep.
+**New, empty database:** set the environment variable `FLYWAY_ENABLED=true` and
+start the backend. If Flyway says the schema is not empty although you made no
+tables, also set `FLYWAY_BASELINE_ON_MIGRATE=true` and
+`SPRING_FLYWAY_BASELINE_VERSION=0` for that first start.
 
-To load it, open the Supabase **SQL Editor**, paste the whole contents of
-`data.sql.backup`, and click **Run**. It inserts 53 routes. Fares contain the
-`₱` character, so copy the file as UTF-8 (any normal editor does).
+**Database made by an older version of JeePS (one time only):** make a backup
+first. Then start the backend once with both variables:
+
+```powershell
+cd backend
+$env:FLYWAY_ENABLED = "true"
+$env:FLYWAY_BASELINE_ON_MIGRATE = "true"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+```
+
+This records the existing tables as version 1 and runs versions 2 to 7. After
+it succeeds, remove `FLYWAY_BASELINE_ON_MIGRATE`:
+
+```powershell
+Remove-Item Env:FLYWAY_BASELINE_ON_MIGRATE
+```
+
+Never edit a migration that has run. Add a new one instead.
+
+### Tests
+
+```bash
+cd backend
+./mvnw test
+```
+
+The tests start their own PostgreSQL 17 on your computer (downloaded by Maven)
+and never use your Supabase database. The route data scripts have their own
+tests: see [data/osm/README.md](data/osm/README.md).
 
 ### 4. Frontend
 
@@ -151,3 +182,12 @@ The app runs on `http://localhost:5173` and calls the backend at
 The backend only accepts browser requests from `http://localhost:5173` (CORS).
 
 To make a production build: `npm run build` (output in `frontend/dist/`).
+
+## Route data
+
+Stops, paths and distances come from OpenStreetMap:
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+No route has been checked on the road yet. See
+[docs/route-data-report.md](docs/route-data-report.md) for what is missing or doubtful.
+Fares are estimates.

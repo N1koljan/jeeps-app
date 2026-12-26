@@ -80,7 +80,7 @@ Direct rides:
 | --- | --- |
 | 1. Plan | Approved |
 | 2. Import route data (files only) | Done after user review. No route is verified |
-| 3. Backend | In progress. Stop before running migrations on Supabase |
+| 3. Backend | Built and tested on the embedded database. Waiting for approval to run the migrations on Supabase |
 | 4. Frontend | Not started |
 | 5. Check | Not started |
 
