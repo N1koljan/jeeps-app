@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -19,6 +20,7 @@ import java.util.List;
 /**
  * Signs the request in when it has a good token of an active user. The principal is the user id, never the email.
  * With any other token the request goes on as logged out, so public pages still work.
+ * When the database cannot be asked, the answer is 503: "Please sign in" would make the frontend drop a good session.
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -27,10 +29,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
+    private final ErrorWriter errorWriter;
 
-    public JwtAuthenticationFilter(JwtUtil jwtUtil, UserRepository userRepository) {
+    public JwtAuthenticationFilter(JwtUtil jwtUtil, UserRepository userRepository, ErrorWriter errorWriter) {
         this.jwtUtil = jwtUtil;
         this.userRepository = userRepository;
+        this.errorWriter = errorWriter;
     }
 
     @Override
@@ -39,7 +43,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header != null && header.startsWith(PREFIX) && SecurityContextHolder.getContext().getAuthentication() == null) {
             Long userId = readUserId(header.substring(PREFIX.length()));
-            if (userId != null && userRepository.findById(userId).filter(User::isUsable).isPresent()) {
+            boolean signedIn;
+            try {
+                signedIn = userId != null && userRepository.findById(userId).filter(User::isUsable).isPresent();
+            } catch (RuntimeException e) {
+                logger.error("Could not look up the user of a token", e);
+                errorWriter.write(response, HttpStatus.SERVICE_UNAVAILABLE, "The service is not available right now. Please try again later.");
+                return;
+            }
+            if (signedIn) {
                 var authentication = new UsernamePasswordAuthenticationToken(userId, null, List.of());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);

@@ -11,6 +11,7 @@ import com.jeeps.backend.model.RouteDirection;
 import com.jeeps.backend.model.RouteStop;
 import com.jeeps.backend.repository.RouteDirectionRepository;
 import com.jeeps.backend.repository.RouteStopRepository;
+import com.jeeps.backend.repository.RouteStopRepository.LastStop;
 import com.jeeps.backend.service.PlaceSearch.Found;
 import com.jeeps.backend.service.PlaceSearch.Kind;
 import com.jeeps.backend.service.PlaceSearch.Place;
@@ -64,7 +65,7 @@ public class DirectRideService {
             return (board.exact() ? 0 : 1) + (dropOff.exact() ? 0 : 1);
         }
 
-        int length() {
+        int stopCount() {
             return dropOff.position() - board.position();
         }
 
@@ -79,13 +80,11 @@ public class DirectRideService {
 
         List<Place> places = placeSearch.allPlaces();
         // A terminal counts only where the ride can use it: board where a direction starts, get off where it ends.
-        List<Place> boardingPlaces = places.stream().filter(p -> p.kind() != Kind.END).toList();
-        List<Place> dropOffPlaces = places.stream().filter(p -> p.kind() != Kind.START).toList();
-        List<Found> fromFound = PlaceSearch.resolve(from, boardingPlaces);
-        List<Found> toFound = PlaceSearch.resolve(to, dropOffPlaces);
+        List<Found> fromFound = resolve(from, places, Kind.END);
+        List<Found> toFound = resolve(to, places, Kind.START);
         if (fromFound.isEmpty() || toFound.isEmpty()) {
-            List<PlaceSuggestion> fromSuggestions = fromFound.isEmpty() ? PlaceSearch.suggest(from, boardingPlaces) : List.of();
-            List<PlaceSuggestion> toSuggestions = toFound.isEmpty() ? PlaceSearch.suggest(to, dropOffPlaces) : List.of();
+            List<PlaceSuggestion> fromSuggestions = fromFound.isEmpty() ? suggest(from, places, Kind.END) : List.of();
+            List<PlaceSuggestion> toSuggestions = toFound.isEmpty() ? suggest(to, places, Kind.START) : List.of();
             String unclear = Stream.of(fromFound.isEmpty() ? from.trim() : null, toFound.isEmpty() ? to.trim() : null)
                     .filter(Objects::nonNull).map(s -> "\"" + s + "\"").collect(Collectors.joining(" and "));
             return new DirectRidesResponse("choose_place", "We could not tell which place you mean by " + unclear + ".",
@@ -99,6 +98,24 @@ public class DirectRideService {
                 rides, List.of(), List.of(), RouteService.ATTRIBUTION);
     }
 
+    /**
+     * Prefers places that can be used on this side of the ride. A terminal that is known only on the other side is still
+     * a known place: findRides then finds no ride with it, instead of the user hearing that the place is unknown.
+     */
+    private static List<Found> resolve(String typed, List<Place> places, Kind otherSide) {
+        List<Found> usable = PlaceSearch.resolve(typed, without(places, otherSide));
+        return usable.isEmpty() ? PlaceSearch.resolve(typed, places) : usable;
+    }
+
+    private static List<PlaceSuggestion> suggest(String typed, List<Place> places, Kind otherSide) {
+        List<PlaceSuggestion> usable = PlaceSearch.suggest(typed, without(places, otherSide));
+        return usable.isEmpty() ? PlaceSearch.suggest(typed, places) : usable;
+    }
+
+    private static List<Place> without(List<Place> places, Kind kind) {
+        return places.stream().filter(p -> p.kind() != kind).toList();
+    }
+
     private List<DirectRide> findRides(List<Found> from, List<Found> to) {
         List<Found> all = Stream.concat(from.stream(), to.stream()).toList();
         Set<Long> stopIds = all.stream().map(f -> f.place().stopId()).filter(Objects::nonNull).collect(Collectors.toSet());
@@ -110,10 +127,14 @@ public class DirectRideService {
         terminals.forEach(d -> directions.putIfAbsent(d.getId(), d));
         Map<Long, List<RouteStop>> stopsOf = stops.stream().collect(Collectors.groupingBy(s -> s.getDirection().getId()));
 
+        Map<Long, Integer> lastOrders = routeStopRepository.findLastStops(terminals.stream().map(RouteDirection::getId).toList()).stream()
+                .collect(Collectors.toMap(LastStop::getDirectionId, LastStop::getLastOrder));
+
         List<Pair> best = new ArrayList<>();
         for (RouteDirection d : directions.values()) {
             List<RouteStop> here = stopsOf.getOrDefault(d.getId(), List.of());
-            Pair pair = bestPair(d, pointsOn(d, here, from), pointsOn(d, here, to));
+            int end = lastOrders.getOrDefault(d.getId(), 0) + 1;
+            Pair pair = bestPair(d, pointsOn(d, here, from, end), pointsOn(d, here, to, end));
             if (pair != null) best.add(pair);
         }
         if (best.isEmpty()) return List.of();
@@ -137,8 +158,12 @@ public class DirectRideService {
         return found.stream().filter(f -> f.place().kind() == kind).map(f -> f.place().name()).collect(Collectors.toCollection(HashSet::new));
     }
 
-    /** Every match on this direction, with the best reason when one stop matches in several ways. */
-    private static List<Point> pointsOn(RouteDirection d, List<RouteStop> stops, List<Found> found) {
+    /**
+     * Every match on this direction, with the best reason when one stop matches in several ways.
+     *
+     * @param end the position after the last stop
+     */
+    private static List<Point> pointsOn(RouteDirection d, List<RouteStop> stops, List<Found> found, int end) {
         List<Point> points = new ArrayList<>();
         for (RouteStop s : stops) {
             found.stream()
@@ -154,15 +179,15 @@ public class DirectRideService {
             if (f.place().kind() == Kind.START && f.place().name().equals(d.getFromName()))
                 points.add(new Point(f.place(), f.exact(), 0, d.getDistanceM() == null ? null : 0, null));
             if (f.place().kind() == Kind.END && f.place().name().equals(d.getToName()))
-                points.add(new Point(f.place(), f.exact(), Integer.MAX_VALUE, d.getDistanceM(), null));
+                points.add(new Point(f.place(), f.exact(), end, d.getDistanceM(), null));
         }
         return points;
     }
 
-    /** Exact matches first, then the shortest ride. */
+    /** Exact matches first, then the shortest ride: by metres when both distances are known, else by number of stops. */
     private static Pair bestPair(RouteDirection d, List<Point> boards, List<Point> dropOffs) {
         Pair best = null;
-        Comparator<Pair> order = Comparator.comparingInt(Pair::partialCount).thenComparingInt(Pair::length);
+        Comparator<Pair> order = Comparator.comparingInt(Pair::partialCount).thenComparing(DirectRideService::compareLength);
         for (Point board : boards) {
             for (Point dropOff : dropOffs) {
                 boolean sameStop = board.stop() != null && dropOff.stop() != null
@@ -173,6 +198,13 @@ public class DirectRideService {
             }
         }
         return best;
+    }
+
+    private static int compareLength(Pair a, Pair b) {
+        Integer metresA = a.distanceM();
+        Integer metresB = b.distanceM();
+        int byMetres = metresA == null || metresB == null ? 0 : metresA.compareTo(metresB);
+        return byMetres != 0 ? byMetres : Integer.compare(a.stopCount(), b.stopCount());
     }
 
     private static DirectRide toRide(Pair pair, List<RouteDirection> variant, Map<String, FareRate> rates) {

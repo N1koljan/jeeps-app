@@ -2,19 +2,31 @@ package com.jeeps.backend.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.jeeps.backend.IntegrationTest;
+import com.jeeps.backend.dto.PlaceSuggestion;
+import com.jeeps.backend.service.DirectRideService;
+import com.jeeps.backend.service.PlaceName;
+import com.jeeps.backend.service.PlaceSearch;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Direct rides on the real route data. */
 class DirectRideApiTest extends IntegrationTest {
+
+    @Autowired
+    private PlaceSearch placeSearch;
+    @Autowired
+    private DirectRideService directRideService;
 
     private JsonNode direct(String from, String to) throws Exception {
         return get(UriComponentsBuilder.fromPath("/api/routes/direct").queryParam("from", "{from}").queryParam("to", "{to}").encode()
@@ -128,10 +140,60 @@ class DirectRideApiTest extends IntegrationTest {
         assertThat(response.get("rides")).isEmpty();
     }
 
+    /** Campo Lahug is only the start of 04B outbound: known, but nobody can get off there. */
+    @Test
+    void aTerminalOnTheWrongSideIsKnownButHasNoRide() throws Exception {
+        assertThat(rides(direct("Campo Lahug", "Carbon"))).contains("04B outbound");
+        JsonNode response = direct("Carbon", "Campo Lahug");
+        assertThat(response.get("outcome").asText()).isEqualTo("no_direct_ride");
+        // Half a word is still not guessed, but the terminal is offered like in /api/stops.
+        assertThat(direct("Carbon", "Campo Lah").get("toSuggestions").findValuesAsText("name")).containsExactly("Campo Lahug");
+    }
+
+    /** Every name the search box can offer is understood on both sides. */
+    @Test
+    void everySuggestedPlaceIsKnownAsStartAndAsEnd() {
+        List<PlaceSearch.Place> places = placeSearch.allPlaces();
+        Map<String, String> names = new LinkedHashMap<>(); // names that count as equal only once
+        for (PlaceSearch.Place place : places)
+            for (PlaceSuggestion s : PlaceSearch.suggest(place.text(), places)) names.putIfAbsent(PlaceName.of(s.name()).compact(), s.name());
+        assertThat(names).hasSizeGreaterThan(500);
+        // Too short to search for, so never suggested. Everything else must be in the list.
+        assertThat(places.stream().map(PlaceSearch.Place::name).filter(n -> !names.containsKey(PlaceName.of(n).compact())).distinct()).containsExactly("SM");
+
+        List<String> all = List.copyOf(names.values());
+        for (int i = 0; i < all.size(); i++) {
+            String from = all.get(i);
+            String to = all.get((i + 1) % all.size());
+            assertThat(directRideService.find(from, to).outcome()).as("%s to %s", from, to).isNotEqualTo("choose_place");
+        }
+    }
+
     @Test
     void refusesEmptyAndEqualPlaces() throws Exception {
         assertThat(call("GET", "/api/routes/direct?from=CIT-U&to=citu", null, null, 400).get("error").asText()).isEqualTo("Choose two different places");
         assertThat(call("GET", "/api/routes/direct?from=%20&to=citu", null, null, 400).get("error").asText()).isEqualTo("Enter both places");
+    }
+
+    /** One stop far away against two stops close together. Without distances, the number of stops decides. */
+    @Test
+    @Transactional // undone afterwards
+    void theShorterRideIsChosenByMetresAndOnlyThenByStops() throws Exception {
+        jdbc.execute("INSERT INTO routes (route_code, route_name) VALUES ('T2', 'Known'), ('T3', 'Unknown')");
+        jdbc.execute("INSERT INTO stops (name, source) VALUES ('Xylo Far', 'legacy'), ('Xylo Middle', 'legacy'), ('Xylo Other', 'legacy'), ('Zorro East', 'legacy'), ('Zorro West', 'legacy')");
+        jdbc.execute("INSERT INTO route_directions (route_id, variant_name, direction, from_name, to_name, distance_m, source, review_status) SELECT id, 'Main', 'outbound', 'Aaa', 'Bbb', CASE route_code WHEN 'T2' THEN 9000 END, 'legacy', 'needs_review' FROM routes WHERE route_code IN ('T2', 'T3')");
+        // Zorro East to Xylo Far is one stop but 5,000 m; Zorro West to Xylo Other is two stops and 400 m.
+        for (Object[] s : new Object[][]{{1, 0, "Zorro East"}, {2, 5000, "Xylo Far"}, {3, 6000, "Zorro West"}, {4, 6200, "Xylo Middle"}, {5, 6400, "Xylo Other"}})
+            for (String code : List.of("T2", "T3"))
+                jdbc.update("INSERT INTO route_stops (direction_id, stop_id, stop_order, distance_from_start_m, match_method) SELECT d.id, s.id, ?, ?, 'legacy' FROM route_directions d JOIN routes r ON r.id = d.route_id, stops s WHERE r.route_code = ? AND s.name = ?",
+                        s[0], code.equals("T2") ? s[1] : null, code, s[2]);
+        jdbc.execute("UPDATE stops SET aliases = ARRAY['Quux'] WHERE name IN ('Xylo Far', 'Xylo Other')");
+
+        JsonNode response = direct("Zorro", "Quux");
+        assertThat(ride(response, "T2").get("distanceM").asInt()).isEqualTo(400);
+        assertThat(ride(response, "T2").get("dropOff").get("name").asText()).isEqualTo("Xylo Other");
+        assertThat(ride(response, "T3").get("distanceM").isNull()).isTrue();
+        assertThat(ride(response, "T3").get("dropOff").get("name").asText()).isEqualTo("Xylo Far");
     }
 
     /** A loop is one direction: a ride cannot go past its end and start again. Streets and repeated stops are tested here too. */

@@ -9,8 +9,9 @@ import com.jeeps.backend.repository.UserRepository;
 import com.jeeps.backend.security.JwtUtil;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -52,8 +53,9 @@ public class AuthService implements UserDetailsService {
             Account account = (Account) authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())).getPrincipal();
             return toResponse(userService.findUser(account.id));
-        } catch (AuthenticationException e) {
-            // The same answer for a wrong password, an unknown email and a deactivated account.
+        } catch (BadCredentialsException | DisabledException e) {
+            // The same answer for a wrong password, an unknown email and a deactivated account. A failure of the
+            // database is also an AuthenticationException, but it must stay a server error.
             throw ApiException.badRequest("Invalid email or password");
         }
     }

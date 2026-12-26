@@ -19,6 +19,15 @@ public interface RouteStopRepository extends JpaRepository<RouteStop, Long> {
             """)
     List<RouteStop> findByStopsOrStreets(Collection<Long> stopIds, Collection<String> streets);
 
+    @Query("SELECT s.direction.id AS directionId, MAX(s.stopOrder) AS lastOrder FROM RouteStop s WHERE s.direction.id IN :directionIds GROUP BY s.direction.id")
+    List<LastStop> findLastStops(Collection<Long> directionIds);
+
+    interface LastStop {
+        Long getDirectionId();
+
+        Integer getLastOrder();
+    }
+
     @Query("SELECT DISTINCT s.streetName FROM RouteStop s WHERE s.streetName IS NOT NULL")
     List<String> findStreetNames();
 }
