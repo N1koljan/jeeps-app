@@ -1,0 +1,72 @@
+{
+  "comment": "Human choices that the build needs because OpenStreetMap does not say. Every entry is printed in docs/route-data-report.md.",
+  "routeCodeFixes": { "23-": "23" },
+  "combinedRelations": {
+    "3203006": {
+      "a": { "name": "Punta Princesa", "node": 324580159 },
+      "b": { "name": "Downtown (Colon Street)", "node": 5807246177 },
+      "inboundVia": [453309796],
+      "ignoreOneway": [231454461],
+      "reason": "The member list ends its Labangon loop on Tres de Abril and Francisco Llamas streets. One 19 m stub of Tres de Abril Street is tagged one-way against that."
+    },
+    "3203041": {
+      "a": { "name": "Labangon", "node": 453309796, "inboundNode": 324580159 },
+      "b": { "name": "SM", "node": 321608823 },
+      "reason": "The member list links Katipunan Street to Tres de Abril Street through Francisco Llamas Street, against its one-way tag. That link is left out, so the two directions end about 650 m apart in Labangon."
+    },
+    "3203115": {
+      "a": { "name": "Punta Princesa", "node": 324580159 },
+      "b": { "name": "SM Cebu", "node": 321608823 },
+      "inboundVia": [453309796],
+      "ignoreOneway": [231454461],
+      "reason": "Same Labangon loop and same 19 m one-way stub as 12D."
+    },
+    "3169782": {
+      "a": { "name": "Labangon", "node": 324580159 },
+      "b": { "name": "Ayala", "node": 648112558 },
+      "inboundVia": [453309796],
+      "reason": "Going round the Labangon loop by Tres de Abril and Francisco Llamas streets is the only way to use all its member streets and obey their one-way tags."
+    },
+    "3177015": {
+      "a": { "name": "Apas", "node": 1090454348 },
+      "b": { "name": "Carbon", "node": 380438497 },
+      "reason": "Terminals taken from the relation name: the Camp Lapu-Lapu Road end, and the corner of Manalili and Jose Leyson streets beside Carbon Market."
+    },
+    "3203945": {
+      "a": { "name": "Apas", "node": 1090454348 },
+      "b": { "name": "Carbon", "node": 380438497 },
+      "reason": "Same terminals as 17B."
+    },
+    "3204007": {
+      "a": { "name": "Apas", "node": 1090454348 },
+      "b": { "name": "Carbon", "node": 380438497 },
+      "reason": "Same terminals as 17B."
+    },
+    "3207277": {
+      "a": { "name": "Mandaue City", "node": 494121523 },
+      "b": { "name": "Country Mall", "node": 444386530 },
+      "reason": "Terminals taken from the relation name: the Ouano Avenue end in Mandaue, and the Camp Lapu-Lapu Road end beside Gaisano Country Mall."
+    },
+    "3172364": {
+      "a": { "name": "Parkmall", "node": 937396798 },
+      "b": { "name": "Punta Engaño", "node": 529455488 },
+      "reason": "The relation has no terminals in its tags. These are its two ends: the terminal road beside Parkmall and the end of Punta Engaño Road."
+    },
+    "3162038": {
+      "a": { "name": "Parkmall", "node": 937396798 },
+      "b": { "name": "Opon", "node": 600451860 },
+      "reason": "Terminals taken from the relation name: the terminal road beside Parkmall, and Ompad Street in Opon."
+    }
+  },
+  "singleRelationEnds": {
+    "3171851": {
+      "from": "Lapu-Lapu", "to": "Cordova",
+      "reason": "The relation has no name or terminals. Its members run in one unbroken line from Opon (Lapu-Lapu City) to Cordova."
+    }
+  },
+  "nearCodes": {
+    "MI05-B": "looks like our MI-05A and also links the Mactan airport with Opon, but the letter is different, so it may be another route",
+    "01Kx": "extension of 01K to SM Seaside with its own code; not a variant tagged 01K"
+  },
+  "outbound": {}
+}

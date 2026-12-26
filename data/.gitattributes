@@ -1,0 +1,5 @@
+# Byte-exact files: their checksums and generated output must not change with line-ending settings.
+osm/raw/*.json -text
+osm/*.overpassql text eol=lf
+osm/fetch-info.json text eol=lf
+generated/* text eol=lf

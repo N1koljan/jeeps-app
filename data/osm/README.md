@@ -1,0 +1,23 @@
+# OpenStreetMap data
+
+Contains information from OpenStreetMap: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), made available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Files in `data/generated` are derived from it, so the same licence applies to them.
+
+| File | What it is |
+| --- | --- |
+| `routes.overpassql`, `places.overpassql` | The exact queries |
+| `raw/routes.json` | Public transport routes in Metro Cebu, with their roads and stops |
+| `raw/places.json` | Named places, used to find stops |
+| `fetch-info.json` | Server, fetch time, OSM data time, size and checksum of each raw file |
+
+## Commands
+Run from the repository root with Node 24. Nothing to install.
+
+- Rebuild everything from the saved files, without network: `node scripts/osm/fetch.mjs --offline`
+- Build only: `node scripts/osm/build.mjs`
+- Check the result: `node scripts/osm/validate.mjs`
+- Tests: `node --test scripts/osm/lib.test.mjs`
+- Download new data (2 requests): `node scripts/osm/fetch.mjs`, then build and check again
+
+Choices made by hand are in `scripts/osm/decisions.json`. The findings are in `docs/route-data-report.md`.
+
+Do not regenerate `V5__route_data.sql` after it has run on a database. Later changes need a new migration.

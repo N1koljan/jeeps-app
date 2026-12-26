@@ -1,0 +1,22 @@
+{
+  "routes": {
+    "query": "routes.overpassql",
+    "querySha256": "7bf91a9ce5b5c209754697498e2afd19f2a41cab9530508e2520ab755993a63d",
+    "server": "https://overpass-api.de/api/interpreter",
+    "fetchedAt": "2026-12-26T13:12:16.963Z",
+    "osmBaseTimestamp": "2026-12-26T13:10:34Z",
+    "elements": 2768,
+    "bytes": 3518294,
+    "sha256": "ddf094b8419c0b01200eb4b8b1599921fd16b06ddf24b500fbae1690fc39cf12"
+  },
+  "places": {
+    "query": "places.overpassql",
+    "querySha256": "accbecc9f7a85488453380b407d7d680f972ad3c09481cd41d36e1b135cc3153",
+    "server": "https://overpass-api.de/api/interpreter",
+    "fetchedAt": "2026-12-26T13:12:20.081Z",
+    "osmBaseTimestamp": "2026-12-26T13:10:34Z",
+    "elements": 13943,
+    "bytes": 3806330,
+    "sha256": "1f7b2d44c7aeee5d0fad225e36d62d6ae9dab0fd807182339209b0a45b216baf"
+  }
+}
