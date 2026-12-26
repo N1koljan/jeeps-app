@@ -5,10 +5,13 @@
 #
 # These keys fill the ${...} placeholders in application.properties.
 
-# MySQL user and password for the jeeps_db database
-DB_USERNAME=root
-DB_PASSWORD=change-me
+# Supabase PostgreSQL connection (Project > Connect > Session pooler).
+# Use the JDBC form of the URL, with sslmode=require:
+DB_URL=jdbc:postgresql://<pooler-host>:5432/postgres?sslmode=require
+# Session pooler user, in the form postgres.<project-ref>
+DB_USERNAME=postgres.<project-ref>
+DB_PASSWORD=<your-database-password>
 
 # JWT signing key: a long random string (at least 32 characters).
 # Generate one with:  openssl rand -base64 48
-JWT_SECRET=change-me-to-a-long-random-string-of-at-least-32-chars
+JWT_SECRET=<long-random-string-at-least-32-chars>
