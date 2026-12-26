@@ -2,9 +2,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  assemblePath, clusterByName, decodePolyline, encodePolyline, findPlace, haversine, isStreetName, matchStrength,
-  nameKey, pairDirections, passes, placeInOrder, placeStops, routeThroughMembers,
+  assemblePath, clusterByName, decodePolyline, encodePolyline, findPlace, haversine, inferStops, isStreetName, matchStrength,
+  mergeInRow, nameKey, pairDirections, passes, placeInOrder, placeStops, routeThroughMembers,
 } from './lib.mjs';
+import { isGenericStopName, isOtherServiceStop, readLegacyRoutes } from './build.mjs';
+import { withoutPersonalFields } from './fetch.mjs';
+import { findRide } from './report.mjs';
 
 // A small grid near Cebu: node n sits at x hundred metres east, y hundred metres north.
 const at = (x, y = 0) => ({ lat: 10.3 + (y * 100) / 111_195, lon: 123.9 + (x * 100) / (111_195 * Math.cos((10.3 * Math.PI) / 180)) });
@@ -127,4 +130,76 @@ test('polyline: known example and round trip', () => {
   assert.equal(encodePolyline([{ lat: 38.5, lon: -120.2 }, { lat: 40.7, lon: -120.95 }, { lat: 43.252, lon: -126.453 }]), '_p~iF~ps|U_ulLnnqC_mqNvxq`@');
   const [point] = decodePolyline(encodePolyline([at(3, 4)]));
   assert.ok(haversine(point, at(3, 4)) < 1);
+});
+
+test('knows the right-hand side from the direction of travel', () => {
+  const east = [at(0), at(10)];
+  const south = at(5, -0.05); // 5 m to the south
+  assert.equal(passes(east, south)[0].right, true);
+  assert.equal(passes([...east].reverse(), south)[0].right, false);
+  assert.equal(passes([at(0, 0), at(0, 10)], at(0.05, 5))[0].right, true); // north, stop to the east
+});
+
+const mapped = (osmId, x, y) => ({ name: `Stop ${osmId}`, osmId, ...at(x, y) });
+const infer = (ways, stops, roads = ways) => inferStops(assemblePath(ways), stops, roads, { maxOffset: 15 }).map((p) => p.place.osmId);
+
+test('infers stops on the right-hand curb only, in riding order', () => {
+  const road = [way(1, [[1, 0], [2, 10]])];
+  const stops = [mapped(11, 7, -0.06), mapped(12, 3, -0.06), mapped(13, 5, 0.06), mapped(14, 6, -0.3)];
+  assert.deepEqual(infer(road, stops), [12, 11]);
+  assert.deepEqual(infer([way(2, [[2, 10], [1, 0]])], stops), [13]);
+});
+
+test('a stop drawn on the road counts only when the road is one-way', () => {
+  assert.deepEqual(infer([way(1, [[1, 0], [2, 10]])], [mapped(11, 5, 0)]), []);
+  assert.deepEqual(infer([way(1, [[1, 0], [2, 10]], { oneway: 'yes' })], [mapped(11, 5, 0)]), [11]);
+});
+
+test('does not infer stops of a side street or beside a gap', () => {
+  const path = [way(1, [[1, 0], [2, 10]])];
+  const side = way(9, [[8, 5, -0.1], [9, 5, -5]]);
+  assert.deepEqual(infer(path, [mapped(11, 5, -0.12)], [...path, side]), []);
+  assert.deepEqual(infer([way(1, [[1, 0], [2, 1]]), way(2, [[3, 5], [4, 6]])], [mapped(11, 3, -0.05)]), []);
+});
+
+test('knows which road the path is on, and that a gap has none', () => {
+  const line = assemblePath([way(7, [[1, 0], [2, 1]]), way(8, [[3, 3], [4, 4]])]);
+  assert.deepEqual(line.roadIds.slice(1), [7, null, 8]);
+});
+
+test('merges a stop listed twice in a row, but not a later repeat', () => {
+  const visit = (name, osmId, x, offset = 5) => ({ place: { name, osmId, ...at(x) }, offset });
+  const { kept, dropped } = mergeInRow([visit('A', 1, 0), visit('A', 2, 1), visit('B', 3, 5), visit('A', 4, 9)], 15);
+  assert.deepEqual(kept.map((k) => k.place.osmId), [1, 3, 4]);
+  assert.equal(dropped[0].dropped.osmId, 2);
+  assert.equal(dropped[0].metres, 100);
+  const second = mergeInRow([visit('A', 1, 0, 60), visit('A', 2, 1)], 15);
+  assert.deepEqual(second.kept.map((k) => k.place.osmId), [2]);
+});
+
+test('takes the known wrong start out of an old list, and refuses a list it does not expect', () => {
+  const source = (stops) => ({ routes: [{ route_code: 'X', route_name: 'A - B', stops }] });
+  const decisions = { routeCodeFixes: {}, legacyListFixes: { X: { dropFirst: 1, expect: ['Wrong'] } } };
+  assert.deepEqual(readLegacyRoutes(source(['Wrong', 'A', 'B']), decisions)[0].stops, ['A', 'B']);
+  assert.throws(() => readLegacyRoutes(source(['Other', 'A', 'B']), decisions));
+});
+
+test('saved OSM data has no contributor fields', () => {
+  const text = withoutPersonalFields(JSON.stringify({ elements: [{ type: 'node', id: 1, version: 2, timestamp: 't', user: 'u', uid: 3, changeset: 4, tags: { user: 'kept' } }] }));
+  assert.deepEqual(JSON.parse(text).elements, [{ type: 'node', id: 1, version: 2, timestamp: 't', tags: { user: 'kept' } }]);
+});
+
+test('BRT, coach and nameless stops are not jeepney stops', () => {
+  assert.ok(isOtherServiceStop({ name: 'CNU BRT Station' }));
+  assert.ok(isOtherServiceStop({ name: 'Umapad', operator: 'Ceres Liner' }));
+  assert.ok(!isOtherServiceStop({ name: 'CIT', network: 'LTFRB Region VII' }));
+  assert.ok(isGenericStopName('Jeepney Stop'));
+  assert.ok(!isGenericStopName('Tamiya Terminal'));
+});
+
+test('a ride must go in stop order', () => {
+  const stops = ['A', 'B', 'A', 'C'].map((name, i) => ({ name, i }));
+  const is = (n) => (s) => s.name === n;
+  assert.equal(findRide(stops, is('A'), is('C')).from.i, 2);
+  assert.equal(findRide(stops, is('C'), is('A')), null);
 });

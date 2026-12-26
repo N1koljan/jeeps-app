@@ -64,6 +64,38 @@
       "reason": "The relation has no name or terminals. Its members run in one unbroken line from Opon (Lapu-Lapu City) to Cordova."
     }
   },
+  "returnUnderOtherCode": {
+    "04H": { "relation": 21256981, "osmCode": "04D", "reason": "Same name as the 04H relation (Plaza Housing-Lahug-Carbon-Magallanes) and swapped terminals. Approved by the project owner." },
+    "04I": { "relation": 21256979, "osmCode": "04D", "reason": "Same name as the 04I relation (Plaza Housing-Lahug-Ramos-Carbon) and swapped terminals. Approved by the project owner." }
+  },
+  "legacyListFixes": {
+    "10M": {
+      "dropFirst": 4,
+      "expect": ["Bulacao", "N. Bacalso Avenue", "Colon Street", "SM City Cebu"],
+      "reason": "A four-item summary of the whole route sits before the real list, which starts at Bulacao again."
+    }
+  },
+  "legacyListDoubts": {
+    "06C": "says 16 stops but lists 15",
+    "13H": "says 22 stops but lists 21",
+    "MI-04B": "says 18 stops but lists 19; it goes out and back in one list, and Tamiya Terminal is there twice in a row",
+    "MI-03A": "its order fits the return trip, not the outbound trip",
+    "MI-03B": "Mantawe Road and Cordova Central School are each there twice in a row",
+    "04L": "Lahug comes before JY Square Mall and Sudlon; OSM has it after them",
+    "17B": "Lahug comes before JY Square Mall and Sudlon; OSM has it after them",
+    "17D": "Lahug comes before JY Square Mall and Sudlon; OSM has it after them",
+    "06G": "Carlock St is there twice (10th and 13th)",
+    "20A": "Matimco Inc is there twice (12th and 26th)",
+    "22A": "same list as 22D, so one was probably copied",
+    "22D": "same list as 22A, so one was probably copied"
+  },
+  "stopAliases": [
+    {
+      "stop": "CIT",
+      "aliases": ["Cebu Institute of Technology - University", "CIT - University", "Cebu Institute of Technology", "CIT-U", "CITU"],
+      "source": "OSM way/155643436 (name, alt_name and old_name). CIT-U is the short form of that name; CITU is in our old list."
+    }
+  ],
   "nearCodes": {
     "MI05-B": "looks like our MI-05A and also links the Mactan airport with Opon, but the letter is different, so it may be another route",
     "01Kx": "extension of 01K to SM Seaside with its own code; not a variant tagged 01K"

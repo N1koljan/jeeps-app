@@ -4,7 +4,7 @@ Checked on 2026-12-26 for comparison only. Nothing was copied from them.
 
 **[waypointr](https://github.com/Mr-cmd-pip/waypointr)** builds from OpenStreetMap too, so its agreement is not independent proof.
 - It has the same 45 of our 53 codes, and none of the 8 legacy ones.
-- It uses the same relation pairs for the two directions, and also has one direction only for 04H, 04I, 23D and MI-03A.
+- It uses the same relation pairs for the two directions, and also has one direction only for 04H, 04I, 23D and MI-03A. For 04H and 04I we now use the return trips that OSM codes 04D.
 - It names outbound and inbound the other way round for many routes. That is only a label.
 - It also reads 02B, 03B and 10G as two opposite directions, although their OSM from/to tags are identical.
 - It treats 12D and 12I as one direction. We rebuilt two.
@@ -23,7 +23,7 @@ Our rebuilt paths against those 2017 lines (share of our path points over 100 m 
 | 17C | 5% | 5% | agrees |
 | 17D | 11% | 6% | mostly agrees |
 | 12I | 18% | 5% | mostly agrees |
-| 12G | 33% | not imported | disagrees in places |
+| 12G | 33% | 7% | outbound disagrees in places |
 | 12L | 75% | 0% | **disagrees**: 2017 uses Escario both ways, OSM goes to Ayala by V. Rama and General Maxilom. Our old stop list fits OSM |
 
 ## Route 23- or 23

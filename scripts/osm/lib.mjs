@@ -107,6 +107,7 @@ function walk(way, from, to) {
  */
 export function assemblePath(ways) {
   const points = [];
+  const roadIds = []; // roadIds[i] is the way between points i-1 and i, or null in a gap
   const gaps = [];
   let ridden = 0;
   let againstOneway = 0;
@@ -151,10 +152,13 @@ export function assemblePath(ways) {
     const length = lineLength(piece);
     ridden += length;
     if (!closed && isOneway(way) && exit < entry) againstOneway += length;
-    points.push(...(points.at(-1)?.id === piece[0].id ? piece.slice(1) : piece));
+    const joined = points.at(-1)?.id === piece[0].id;
+    if (!joined) roadIds.push(null);
+    roadIds.push(...piece.slice(1).map(() => way.id));
+    points.push(...(joined ? piece.slice(1) : piece));
   });
 
-  return { points, gaps, ridden, againstOneway };
+  return { points, roadIds, gaps, ridden, againstOneway };
 }
 
 // ---------------------------------------------------------------- path from an unsorted two-way relation
@@ -271,7 +275,7 @@ function shortestThroughMembers(ways, fromNode, toNode, maxGap, ignoreOneway) {
       usedWays.add(step.wayId);
     } else gaps.push({ metres, at: i + 1 });
   });
-  return { points, gaps, ridden, againstOneway, usedWays };
+  return { points, roadIds: [null, ...steps.map((step) => step.wayId)], gaps, ridden, againstOneway, usedWays };
 }
 
 /**
@@ -282,12 +286,13 @@ function shortestThroughMembers(ways, fromNode, toNode, maxGap, ignoreOneway) {
  * within maxGap; each such jump is returned as a gap.
  */
 export function routeThroughMembers(ways, stopsAt, { maxGap = 300, ignoreOneway = new Set() } = {}) {
-  const joined = { points: [], gaps: [], ridden: 0, againstOneway: 0, usedWays: new Set() };
+  const joined = { points: [], roadIds: [], gaps: [], ridden: 0, againstOneway: 0, usedWays: new Set() };
   for (let i = 1; i < stopsAt.length; i++) {
     const leg = shortestThroughMembers(ways, stopsAt[i - 1], stopsAt[i], maxGap, ignoreOneway);
     if (!leg) return null;
     const shift = joined.points.length ? joined.points.length - 1 : 0;
     joined.points.push(...(joined.points.length ? leg.points.slice(1) : leg.points));
+    joined.roadIds.push(...(joined.roadIds.length ? leg.roadIds.slice(1) : leg.roadIds));
     joined.gaps.push(...leg.gaps.map((gap) => ({ ...gap, at: gap.at + shift })));
     joined.ridden += leg.ridden;
     joined.againstOneway += leg.againstOneway;
@@ -307,11 +312,13 @@ function projectOnSegment(p, a, b) {
   const size = dx * dx + dy * dy;
   const t = size === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / size));
   const point = { lat: a.lat + t * (b.lat - a.lat), lon: a.lon + t * (b.lon - a.lon) };
-  return { t, offset: haversine(p, point) };
+  // The cross product of the direction of travel and the way to the place: below 0 is on the right.
+  const side = dy * ax - dx * ay;
+  return { t, offset: haversine(p, point), right: side < 0 };
 }
 
 /**
- * Every separate time the path passes a place: the closest point of each stretch that stays
+ * Every separate time the path passes a place, with the side of the road it is on: the closest point of each stretch that stays
  * within `slack` metres of the closest approach. Sorted by position along the path.
  */
 export function passes(points, place, slack = 40, gapsAt = new Set()) {
@@ -320,8 +327,8 @@ export function passes(points, place, slack = 40, gapsAt = new Set()) {
   for (let i = 1; i < points.length; i++) {
     if (gapsAt.has(i)) continue; // a jump over a gap is not a road
     const length = haversine(points[i - 1], points[i]);
-    const { t, offset } = projectOnSegment(place, points[i - 1], points[i]);
-    hits.push({ along: along + t * length, offset });
+    const { t, offset, right } = projectOnSegment(place, points[i - 1], points[i]);
+    hits.push({ along: along + t * length, offset, right, segment: i });
     along += length;
   }
   const limit = Math.min(...hits.map((h) => h.offset)) + slack;
@@ -333,6 +340,68 @@ export function passes(points, place, slack = 40, gapsAt = new Set()) {
     else if (hit.offset < run.offset) Object.assign(run, hit);
   }
   return found;
+}
+
+/**
+ * Finds mapped stops that a jeepney on this path can use: beside the path and on the right,
+ * because the Philippines drives on the right. A stop drawn on the road itself has no side, so it
+ * counts only on a one-way road. A stop that is closer to a road the path does not use is skipped:
+ * it belongs to a side street or to the opposite carriageway.
+ */
+export function inferStops(line, stops, roads, { maxOffset, onRoadM = 1, minBetweenPassesM = 200 }) {
+  const gapsAt = new Set(line.gaps.map((g) => g.at));
+  const used = new Set(line.roadIds);
+  const byId = new Map(roads.map((r) => [r.id, r]));
+  const others = roads.filter((r) => !used.has(r.id)).map((r) => ({ ...r, box: boxOf(r.geometry) }));
+  const found = [];
+  for (const stop of stops) {
+    if (!mayBeNear(line.points, stop)) continue;
+    let last = -Infinity;
+    for (const pass of passes(line.points, stop, maxOffset, gapsAt)) {
+      if (pass.offset > maxOffset || pass.along - last < minBetweenPassesM) continue;
+      const road = byId.get(line.roadIds[pass.segment]);
+      if (pass.offset <= onRoadM ? !isOneway(road) : !pass.right) continue;
+      const closer = others.some((r) => nearBox(r.box, stop) && Math.min(...passes(r.geometry, stop, 0).map((p) => p.offset)) < pass.offset - 1);
+      if (closer) continue;
+      last = pass.along;
+      found.push({ place: stop, ...pass });
+    }
+  }
+  return found.sort((a, b) => a.along - b.along || a.place.osmId - b.place.osmId);
+}
+
+const boxOf = (points) => ({
+  south: Math.min(...points.map((p) => p.lat)), north: Math.max(...points.map((p) => p.lat)),
+  west: Math.min(...points.map((p) => p.lon)), east: Math.max(...points.map((p) => p.lon)),
+});
+const nearBox = (box, p, margin = 0.0005) => p.lat > box.south - margin && p.lat < box.north + margin && p.lon > box.west - margin && p.lon < box.east + margin;
+
+/** Quick test that skips places far from the path: false only when no segment is within about 200 m. */
+export const mayBeNear = (points, p, margin = 0.002) =>
+  points.some((a, i) => {
+    const b = points[i + 1] ?? a;
+    return p.lat > Math.min(a.lat, b.lat) - margin && p.lat < Math.max(a.lat, b.lat) + margin
+      && p.lon > Math.min(a.lon, b.lon) - margin && p.lon < Math.max(a.lon, b.lon) + margin;
+  });
+
+/**
+ * Keeps one of each run of stops with the same name. The first one stays, unless it is not
+ * beside the path and a later one is.
+ */
+export function mergeInRow(placed, besideM) {
+  const kept = [];
+  const dropped = [];
+  for (const stop of placed) {
+    const last = kept.at(-1);
+    if (!last || nameKey(last.place.name) !== nameKey(stop.place.name)) kept.push(stop);
+    else {
+      const later = last.offset > besideM && stop.offset <= besideM;
+      const [keep, drop] = later ? [stop, last] : [last, stop];
+      kept[kept.length - 1] = keep;
+      dropped.push({ name: drop.place.name, dropped: drop.place, kept: keep.place, metres: Math.round(haversine(keep.place, drop.place)) });
+    }
+  }
+  return { kept, dropped };
 }
 
 /**
@@ -406,7 +475,7 @@ const WORDS = {
 // Letters that stand for a full name on OSM stop signs.
 const ACRONYMS = {
   usc: 'university of san carlos', uc: 'university of cebu', usj: 'university of san jose', up: 'university of philippines',
-  cit: 'cebu institute of technology', ctu: 'cebu technology university', swu: 'southwestern university',
+  cit: 'cebu institute of technology university', ctu: 'cebu technology university', swu: 'southwestern university',
   ccmc: 'cebu city medical centre', mcwd: 'metropolitan cebu water district',
 };
 // Acronyms our list repeats after the full name, e.g. "Commission on Audit COA".

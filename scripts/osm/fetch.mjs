@@ -7,7 +7,7 @@
 // Data: © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -32,6 +32,16 @@ function parseResponse(text) {
   return json;
 }
 
+// Who edited an element is not needed, so it is never saved.
+export const PERSONAL_FIELDS = ['user', 'uid', 'changeset'];
+
+/** Overpass text without the contributor fields. Only those keys of an element are removed. */
+export function withoutPersonalFields(text) {
+  const json = JSON.parse(text);
+  for (const element of json.elements) for (const field of PERSONAL_FIELDS) delete element[field];
+  return `${JSON.stringify(json, null, 1)}\n`;
+}
+
 async function download(query) {
   let lastError;
   for (const server of SERVERS) {
@@ -45,7 +55,8 @@ async function download(query) {
         });
         const text = await response.text();
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return { text, json: parseResponse(text), server };
+        const json = parseResponse(text);
+        return { text: withoutPersonalFields(text), json, server };
       } catch (error) {
         lastError = error;
         console.warn(`${server} attempt ${attempt}: ${error.message}`);
@@ -107,4 +118,4 @@ async function main() {
   }
 }
 
-await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

@@ -7,7 +7,10 @@ Contains information from OpenStreetMap: [© OpenStreetMap contributors](https:/
 | `routes.overpassql`, `places.overpassql` | The exact queries |
 | `raw/routes.json` | Public transport routes in Metro Cebu, with their roads and stops |
 | `raw/places.json` | Named places, used to find stops |
+| `../legacy/routes.json` | Our 53 original routes, not from OpenStreetMap |
 | `fetch-info.json` | Server, fetch time, OSM data time, size and checksum of each raw file |
+
+The raw files are the server's answer without `user`, `uid` and `changeset`. `fetch.mjs` removes these contributor fields before saving. Ids, versions and timestamps are kept. The checksums are of the saved files.
 
 ## Commands
 Run from the repository root with Node 24. Nothing to install.

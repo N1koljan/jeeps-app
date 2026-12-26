@@ -6,8 +6,8 @@
     "fetchedAt": "2026-12-26T13:12:16.963Z",
     "osmBaseTimestamp": "2026-12-26T13:10:34Z",
     "elements": 2768,
-    "bytes": 3518294,
-    "sha256": "ddf094b8419c0b01200eb4b8b1599921fd16b06ddf24b500fbae1690fc39cf12"
+    "bytes": 3485098,
+    "sha256": "a1d44b6889ba8d320f4c0461a62b8da7719abc79a47021b01bc278738edbe726"
   },
   "places": {
     "query": "places.overpassql",
@@ -16,7 +16,7 @@
     "fetchedAt": "2026-12-26T13:12:20.081Z",
     "osmBaseTimestamp": "2026-12-26T13:10:34Z",
     "elements": 13943,
-    "bytes": 3806330,
-    "sha256": "1f7b2d44c7aeee5d0fad225e36d62d6ae9dab0fd807182339209b0a45b216baf"
+    "bytes": 3942546,
+    "sha256": "d9d81c725e177f2e45da0202b568fd5995e5e6b2e025bd4f12947c0671311843"
   }
 }

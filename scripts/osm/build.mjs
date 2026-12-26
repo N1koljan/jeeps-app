@@ -8,8 +8,8 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import {
-  assemblePath, clusterByName, encodePolyline, findPlace, haversine, isStreetName, lineLength,
-  matchStrength, nameKey, pairDirections, passes, placeStops, routeThroughMembers,
+  assemblePath, clusterByName, encodePolyline, findPlace, haversine, inferStops, isStreetName, lineLength,
+  matchStrength, mayBeNear, mergeInRow, nameKey, pairDirections, passes, placeStops, routeThroughMembers,
 } from './lib.mjs';
 import { renderSql } from './sql.mjs';
 import { renderReport } from './report.mjs';
@@ -22,6 +22,10 @@ export const LIMITS = {
   nearPathM: 100, // how close such a place must be
   sameStopM: 150, // same name and closer than this: one stop
   turnM: 1000, // one direction should end this close to where the other starts
+  besidePathM: 15, // a stop this close to the path is on its curb; 99% of OSM's own route stops are within 12 m
+  samePlaceM: 60, // a name match this close to an inferred stop, along the path, is the same place to get off
+  lengthRatio: 1.4, // one direction longer than the other by this much needs a look
+  emptyM: 1500, // a stretch this long without a stop is reported as poor
   stopOffsetM: 60, // an OSM stop further than this from the path is suspicious
   unusedPercent: 25, // more unused member streets than this is reported as a problem
 };
@@ -30,15 +34,25 @@ const isOtherService = (tags) => /Ceres|Chan Transit|MyBus|Bus Rapid|Airport Aut
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const round1 = (n) => Math.round(n * 10) / 10;
 
-export function parseLegacyRoutes(sql) {
-  const row = /^\('([^']+)', '((?:[^']|'')*)', '[^']*', '[^']*', '([^']*)'.*\r?\n'(\[(?:[^']|'')*\])'/gm;
-  return [...sql.matchAll(row)].map((m) => ({
-    code: m[1],
-    name: m[2].replaceAll("''", "'"),
-    distance: m[3],
-    stops: JSON.parse(m[4].replaceAll("''", "'")).map((s) => s.trim()),
-  }));
+/** The 53 original routes, with the known errors of their stop lists taken out. */
+export function readLegacyRoutes(legacy, decisions) {
+  return legacy.routes.map((r) => {
+    const fix = decisions.legacyListFixes[r.route_code];
+    const stops = r.stops.map((s) => s.trim());
+    const removed = stops.slice(0, fix?.dropFirst ?? 0);
+    if (fix && JSON.stringify(removed) !== JSON.stringify(fix.expect)) throw new Error(`${r.route_code}: the legacy list is not what decisions.json expects`);
+    return { oldCode: r.route_code, code: decisions.routeCodeFixes[r.route_code] ?? r.route_code, name: r.route_name, stops: stops.slice(removed.length), removed };
+  });
 }
+
+/** Stops only used by the Cebu BRT, MyBus, coaches or ferries. */
+export function isOtherServiceStop(tags) {
+  const text = `${tags.name} ${tags.operator} ${tags.network} ${tags.description}`;
+  return /BRT|MyBus|MyCity Bus|Bus Stop|Bus Rapid|Metro Rapid|Ceres|LTFRB PUB/i.test(text) || Boolean(tags.ferry || tags.mooring || tags.cargo) || tags.public_transport === 'station';
+}
+
+/** "Jeepney Stop" is a description, not the name of a place. */
+export const isGenericStopName = (name) => /^(jeepney|jeep|bus|puj)?\s*(stop|terminal)$/i.test(name.trim());
 
 function jeepneyEvidence(tags) {
   if (/jeep/i.test(`${tags.name} ${tags.description} ${tags.operator}`)) return 'tagged or named as a jeepney';
@@ -110,20 +124,8 @@ function readRelation(relation, osm, decisions) {
   return found.map((d) => ({ ...d, combined: summary }));
 }
 
-/** Drops a platform that repeats the one before it (stop position plus platform, or both sides of a road). */
-function mergeRepeatedStops(stops, points) {
-  const out = [];
-  const offset = (stop) => Math.min(...passes(points, stop).map((p) => p.offset));
-  for (const stop of stops) {
-    const last = out.at(-1);
-    if (last && nameKey(last.name) === nameKey(stop.name) && haversine(last, stop) <= LIMITS.sameStopM) {
-      if (offset(stop) < offset(last)) out[out.length - 1] = stop;
-    } else out.push(stop);
-  }
-  return out;
-}
-
-function finishDirection(item, legacyStops, places) {
+function finishDirection(item, legacyStops, osm, decisions) {
+  const { places } = osm;
   const { points, gaps, ridden } = item.line;
   const gapsAt = new Set(gaps.map((g) => g.at));
   const notes = [];
@@ -132,17 +134,23 @@ function finishDirection(item, legacyStops, places) {
   let stopsFrom = 'osm';
   let placed;
 
-  const stops = mergeRepeatedStops(item.stops, points);
+  const stops = item.stops;
+  const replaced = [];
   if (stops.length < LIMITS.fewStops) {
     stopsFrom = stops.length ? 'osm and matched' : 'matched';
     const nearby = [];
     for (const place of places) {
+      if (!mayBeNear(points, place)) continue;
       const near = passes(points, place, 40, gapsAt);
       if (Math.min(...near.map((n) => n.offset)) <= LIMITS.nearPathM) nearby.push({ ...place, near });
     }
-    const taken = new Map(stops.map((s) => [`${s.osmType}/${s.osmId}`, { place: s, ...passes(points, s, 40, gapsAt)[0] }]));
+    const taken = new Map(stops.map((s) => [`${s.osmType}/${s.osmId}`, { place: s, method: 'osm_member', ...passes(points, s, 40, gapsAt)[0] }]));
+    // On a rebuilt route, mapped stops are added by position and side of the road below. A name match to
+    // one of them would only bring in a stop on the wrong side or on another street.
+    const rebuilt = Boolean(decisions.combinedRelations[item.relationId]);
+    const candidates = rebuilt ? nearby.filter((p) => !p.isStop) : nearby;
     for (const name of new Set(legacyStops)) {
-      const { place, reason } = findPlace(name, nearby, LIMITS.sameStopM, places);
+      const { place, reason } = findPlace(name, candidates, LIMITS.sameStopM, places);
       if (!place) {
         unmatched.push({ name, reason });
         continue;
@@ -153,18 +161,42 @@ function finishDirection(item, legacyStops, places) {
       const best = [...place.near].sort((a, b) => a.offset - b.offset || a.along - b.along)[0];
       if (place.near.length > 1) notes.push(`The path passes "${place.name}" ${place.near.length} times; only the closest pass is listed.`);
       const { near, ...rest } = place;
-      taken.set(key, { place: rest, ...best });
+      taken.set(key, { place: rest, method: 'name_match', legacyName: name, ...best });
     }
-    placed = [...taken.values()].sort((a, b) => a.along - b.along);
-    review.push(stops.length ? `OSM has only ${stops.length} stops; the rest were matched from our old list` : 'stops were matched from our old list, not taken from OSM');
+    placed = [...taken.values()];
+    if (rebuilt) {
+      const inferred = inferStops(item.line, osm.jeepneyStops, osm.roads, { maxOffset: LIMITS.besidePathM }).map((p) => ({ ...p, method: 'inferred_from_path' }));
+      placed = placed.filter((p) => {
+        const same = inferred.find((i) => {
+          const metres = haversine(i.place, p.place);
+          const apart = Math.abs(i.along - p.along);
+          return apart <= LIMITS.samePlaceM || (metres <= LIMITS.sameStopM && apart <= LIMITS.sameStopM && matchStrength(p.place.name, i.place.name) > 0);
+        });
+        if (same) replaced.push({ name: p.legacyName, by: same.place.name });
+        return !same;
+      });
+      placed.push(...inferred);
+      const stopNames = nearby.filter((p) => p.isStop).map((p) => p.name);
+      for (const u of unmatched) {
+        if (inferred.some((i) => matchStrength(u.name, i.place.name) > 0)) u.covered = true;
+        else if (!isStreetName(u.name) && stopNames.some((n) => matchStrength(u.name, n) > 0)) u.reason = 'its mapped stop is on the other side of the road or on another street';
+      }
+      for (let i = unmatched.length; i--; ) if (unmatched[i].covered) unmatched.splice(i, 1);
+      stopsFrom = placed.some((p) => p.method === 'name_match') ? 'inferred and matched' : 'inferred';
+    }
+    placed.sort((a, b) => a.along - b.along);
+    if (stopsFrom.startsWith('inferred')) review.push('OSM does not say which stops this route uses; mapped jeepney stops beside the path were added');
+    else review.push(stops.length ? `OSM has only ${stops.length} stops; the rest were matched from our old list` : 'stops were matched from our old list, not taken from OSM');
   } else {
     const result = placeStops(points, stops, gapsAt);
     if (!result) throw new Error(`Cannot place the stops of relation ${item.relationId}`);
-    placed = result.placed;
+    placed = result.placed.map((p) => ({ ...p, method: 'osm_member' }));
     if (result.moved.length) review.push(`OSM lists ${result.moved.map((m) => `"${m.name}"`).join(', ')} out of order; moved to where the path passes`);
     const far = placed.filter((p) => p.offset > LIMITS.stopOffsetM);
     if (far.length) review.push(`stops far from the path: ${far.map((p) => p.place.name).join(', ')}`);
   }
+  const { kept, dropped } = mergeInRow(placed, LIMITS.besidePathM);
+  placed = kept;
 
   if (item.kind === 'single' && item.line.againstOneway > 0) review.push(`${Math.round(item.line.againstOneway)} m of the path runs against a one-way tag`);
   const bigGaps = gaps.filter((g) => g.metres > LIMITS.bigGapM);
@@ -184,6 +216,7 @@ function finishDirection(item, legacyStops, places) {
     relationName: item.name,
     kind: item.kind,
     evidence: item.evidence,
+    line: item.line,
     path: encodePolyline(points),
     distanceM,
     riddenM: Math.round(ridden),
@@ -194,7 +227,9 @@ function finishDirection(item, legacyStops, places) {
     start: points[0],
     end: points.at(-1),
     stopsFrom,
-    stops: placed.map((p) => ({ ...p.place, along: known ? Math.min(Math.round(p.along), distanceM) : null, orderAlong: Math.round(p.along) })),
+    droppedStops: dropped,
+    replaced,
+    stops: placed.map((p) => ({ ...p.place, method: p.method, street: osm.ways.get(item.line.roadIds[p.segment])?.tags?.name ?? null, segment: p.segment, along: known ? Math.min(Math.round(p.along), distanceM) : null, orderAlong: Math.round(p.along) })),
     unmatched,
     notes,
     review,
@@ -294,8 +329,8 @@ function checkRouteName(route, variant) {
   }
 }
 
-function buildOsmVariants(route, relations, osm, places, decisions) {
-  const all = relations.flatMap((r) => readRelation(r, osm, decisions)).map((item) => finishDirection(item, route.stops, places));
+function buildOsmVariants(route, relations, osm, decisions) {
+  const all = relations.flatMap((r) => readRelation(r, osm, decisions)).map((item) => finishDirection(item, route.stops, osm, decisions));
   // A direction without a boarding and a drop-off stop cannot be used, so it is left out and reported.
   const directions = all.filter((d) => d.stops.length >= 2);
   route.leftOut = all.filter((d) => d.stops.length < 2);
@@ -314,6 +349,14 @@ function buildOsmVariants(route, relations, osm, places, decisions) {
       variant.turnsM = [haversine(members[0].end, members[1].start), haversine(members[1].end, members[0].start)].map(Math.round);
       if (Math.max(...variant.turnsM) > LIMITS.turnM) variant.review.push(`the two directions do not meet: ends are ${variant.turnsM.join(' m and ')} m apart`);
     }
+    const lengths = members.map((d) => d.distanceM);
+    if (members.length === 2 && lengths.every(Boolean) && Math.max(...lengths) >= LIMITS.lengthRatio * Math.min(...lengths)) {
+      variant.review.push(`one direction is ${(Math.max(...lengths) / Math.min(...lengths)).toFixed(2)} times as long as the other`);
+    }
+    for (const d of members) {
+      const other = decisions.returnUnderOtherCode[route.code];
+      if (other?.relation === d.relationId) variant.review.push(`OSM codes the ${d.direction} trip ${other.osmCode}; used here because it has the same name and runs the opposite way`);
+    }
     checkRouteName(route, variant);
     return variant;
   }).sort((a, b) => byText(a.name, b.name));
@@ -322,9 +365,10 @@ function buildOsmVariants(route, relations, osm, places, decisions) {
 function buildLegacyVariant(route) {
   const stops = [];
   const notes = [];
+  const droppedStops = [];
   for (const name of route.stops) {
-    if (stops.length && nameKey(stops.at(-1).name) === nameKey(name)) notes.push(`"${name}" was listed twice in a row; kept once.`);
-    else stops.push({ name, lat: null, lon: null, osmType: null, osmId: null, along: null });
+    if (stops.length && nameKey(stops.at(-1).name) === nameKey(name)) droppedStops.push({ name, dropped: null, metres: null });
+    else stops.push({ name, lat: null, lon: null, osmType: null, osmId: null, method: 'legacy', street: null, along: null });
   }
   return {
     name: 'Main',
@@ -333,7 +377,7 @@ function buildLegacyVariant(route) {
     review: ['no usable OSM relation; old stop list kept as it was', 'only the outbound direction was found'],
     directions: [{
       direction: 'outbound', from: stops[0].name, to: stops.at(-1).name, source: 'legacy', sourceReference: null, relationId: null,
-      relationName: null, kind: 'legacy', path: null, distanceM: null, gaps: [], stopsFrom: 'legacy', stops, unmatched: [], notes: [], review: [], unnamedStops: 0,
+      relationName: null, kind: 'legacy', path: null, distanceM: null, gaps: [], stopsFrom: 'legacy', droppedStops, replaced: [], stops, unmatched: [], notes: [], review: [], unnamedStops: 0,
     }],
   };
 }
@@ -346,7 +390,7 @@ function mostCommon(names) {
   return [...counts].sort((a, b) => b[1] - a[1] || byText(a[0], b[0]))[0][0];
 }
 
-function buildStops(routes) {
+function buildStops(routes, decisions) {
   const uses = routes.flatMap((r) => r.variants.flatMap((v) => v.directions.flatMap((d) => d.stops.map((stop) => ({ stop, route: r, d })))));
   const stops = [];
 
@@ -381,6 +425,12 @@ function buildStops(routes) {
     for (const name of route.stops) if (!isStreetName(name) && matchStrength(name, stop.name) > 0) target.names.add(name);
   }
 
+  for (const extra of decisions.stopAliases) {
+    const targets = stops.filter((s) => s.source === 'osm' && s.name === extra.stop);
+    if (!targets.length) throw new Error(`No stop named ${extra.stop} for its aliases`);
+    for (const t of targets) for (const alias of extra.aliases) t.names.add(alias);
+  }
+
   stops.sort((a, b) => byText(a.source === 'osm' ? '0' : '1', b.source === 'osm' ? '0' : '1') || byText(a.name, b.name) || (a.osmId ?? 0) - (b.osmId ?? 0));
   stops.forEach((s, i) => {
     s.key = i + 1;
@@ -391,6 +441,22 @@ function buildStops(routes) {
   return stops;
 }
 
+/** Runs the stop inference on the routes whose stops OSM lists, to see how often it is right. */
+function tryInference(routes, osm) {
+  const result = { listed: 0, found: 0, foundAndListed: 0 };
+  for (const d of routes.flatMap((r) => r.variants.flatMap((v) => v.directions))) {
+    if (d.kind !== 'single' || d.stopsFrom !== 'osm') continue;
+    const listed = new Set(d.stops.map((s) => s.osmId));
+    // Stops merged with their neighbour are listed too, so they are neither missed nor extra.
+    const merged = new Set(d.droppedStops.map((x) => x.dropped.osmId));
+    const found = new Set(inferStops(d.line, osm.jeepneyStops, osm.roads, { maxOffset: LIMITS.besidePathM }).map((i) => i.place.osmId).filter((id) => !merged.has(id)));
+    result.listed += listed.size;
+    result.found += found.size;
+    result.foundAndListed += [...found].filter((id) => listed.has(id)).length;
+  }
+  return result;
+}
+
 // ---------------------------------------------------------------- main
 
 export async function buildData() {
@@ -399,7 +465,7 @@ export async function buildData() {
   const info = await readJson('data/osm/fetch-info.json');
   const raw = await readJson('data/osm/raw/routes.json');
   const rawPlaces = await readJson('data/osm/raw/places.json');
-  const legacySql = await readFile(path.join(ROOT, 'backend/src/main/resources/data.sql.backup'), 'utf8');
+  const legacy = await readJson('data/legacy/routes.json');
 
   const osm = { nodes: new Map(), ways: new Map(), relations: [] };
   for (const e of raw.elements) {
@@ -410,7 +476,7 @@ export async function buildData() {
   osm.relations.sort((a, b) => a.id - b.id);
 
   // Areas are not places where a jeepney stops, so their centre is not used.
-  const places = rawPlaces.elements
+  osm.places = rawPlaces.elements
     .filter((e) => (e.type === 'node' || e.center) && !e.tags.place && !e.tags.landuse && !e.tags.boundary)
     .map((e) => ({
       name: e.tags.name, lat: e.lat ?? e.center.lat, lon: e.lon ?? e.center.lon, osmType: e.type, osmId: e.id,
@@ -418,18 +484,32 @@ export async function buildData() {
     }))
     .sort((a, b) => byText(a.osmType, b.osmType) || a.osmId - b.osmId);
 
-  const routes = parseLegacyRoutes(legacySql).map((r) => ({ ...r, oldCode: r.code, code: decisions.routeCodeFixes[r.code] ?? r.code }));
+  osm.roads = [...osm.ways.values()].sort((a, b) => a.id - b.id);
+  // A stop that a jeepney relation lists is a jeepney stop, whatever its own tags say.
+  const nodesOf = (relations) => new Set(relations.flatMap((r) => r.members.filter((m) => m.type === 'node').map((m) => m.ref)));
+  const listed = nodesOf(osm.relations.filter((r) => r.tags.type === 'route' && !isOtherService(r.tags)));
+  const listedByOthers = nodesOf(osm.relations.filter((r) => isOtherService(r.tags)));
+  osm.jeepneyStops = rawPlaces.elements
+    .filter((e) => e.type === 'node' && e.tags.name && (e.tags.highway === 'bus_stop' || e.tags.public_transport) && !isGenericStopName(e.tags.name) && (listed.has(e.id) || !(isOtherServiceStop(e.tags) || listedByOthers.has(e.id))))
+    .map((e) => ({ name: e.tags.name.trim(), lat: e.lat, lon: e.lon, osmType: 'node', osmId: e.id, isStop: true }))
+    .sort((a, b) => a.osmId - b.osmId);
+
+  const routes = readLegacyRoutes(legacy, decisions);
   if (routes.length !== 53) throw new Error(`Expected 53 routes, read ${routes.length}`);
   const codes = new Set(routes.map((r) => r.code));
 
   const rejected = [];
   const accepted = new Map();
+  const returnFor = new Map(Object.entries(decisions.returnUnderOtherCode).map(([code, x]) => [x.relation, code]));
   for (const relation of osm.relations) {
     const tags = relation.tags;
     const entry = { relationId: relation.id, ref: tags.ref ?? null, name: tags.name ?? null, from: tags.from ?? null, to: tags.to ?? null, type: tags.type };
     if (isOtherService(tags)) rejected.push({ ...entry, group: 'other', reason: 'not a jeepney (provincial bus, city bus, BRT or airport bus)' });
     else if (tags.type === 'route_master') rejected.push({ ...entry, group: 'candidate', reason: 'route master that lists roads instead of routes, so it holds no direction; the two routes with this code are used' });
-    else if (codes.has(tags.ref)) accepted.set(tags.ref, [...(accepted.get(tags.ref) ?? []), relation]);
+    else if (codes.has(tags.ref) || returnFor.has(relation.id)) {
+      const code = returnFor.get(relation.id) ?? tags.ref;
+      accepted.set(code, [...(accepted.get(code) ?? []), relation]);
+    }
     else if (decisions.nearCodes[tags.ref]) rejected.push({ ...entry, group: 'candidate', reason: decisions.nearCodes[tags.ref] });
     else rejected.push({ ...entry, group: 'otherCode', reason: 'code is not in our list' });
   }
@@ -441,7 +521,7 @@ export async function buildData() {
 
   for (const route of routes) {
     const relations = accepted.get(route.code);
-    route.variants = relations ? buildOsmVariants(route, relations, osm, places, decisions) : [buildLegacyVariant(route)];
+    route.variants = relations ? buildOsmVariants(route, relations, osm, decisions) : [buildLegacyVariant(route)];
     for (const variant of route.variants) {
       for (const d of variant.directions) {
         d.reviewReasons = [...variant.review, ...d.review];
@@ -451,8 +531,8 @@ export async function buildData() {
       variant.reviewStatus = variant.directions.some((d) => d.reviewStatus === 'needs_review') ? 'needs_review' : 'imported';
     }
   }
-  const stops = buildStops(routes);
-  return { info, decisions, routes, stops, rejected };
+  const stops = buildStops(routes, decisions);
+  return { info, decisions, routes, stops, rejected, osm, legacy, knownAnswer: tryInference(routes, osm) };
 }
 
 /** The part of the build that goes to the database, without working notes. */
@@ -464,7 +544,7 @@ export function toOutput({ info, routes, stops }) {
     directions: routes.flatMap((r) => r.variants.flatMap((v) => v.directions.map((d) => ({
       routeCode: r.code, variantName: v.name, direction: d.direction, fromName: d.from, toName: d.to, path: d.path, distanceM: d.distanceM,
       source: d.source, sourceReference: d.sourceReference, lastVerifiedAt: null, reviewStatus: d.reviewStatus, reviewReasons: d.reviewReasons,
-      stops: d.stops.map((s, i) => ({ order: i + 1, stopKey: s.key, distanceFromStartM: s.along })),
+      stops: d.stops.map((s, i) => ({ order: i + 1, stopKey: s.key, distanceFromStartM: s.along, matchMethod: s.method, streetName: s.street })),
     })))),
   };
 }

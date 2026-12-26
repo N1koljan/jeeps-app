@@ -22,7 +22,24 @@ const lookAlike = (a, b) => {
   return Math.min(x.length, y.length) > 5 && !/\d/.test(x + y) && (editDistance(x, y) <= 2 || x.startsWith(`${y} `) || y.startsWith(`${x} `));
 };
 
-export function renderReport({ info, decisions, routes, stops, rejected }, limits, crossCheck) {
+const isSmCity = (s) => /^SM City Cebu/.test(s.name);
+const onColon = (s) => s.street === 'Colon Street';
+
+/** The shortest ride in stop order from a stop that passes `isFrom` to a later one that passes `isTo`. */
+export function findRide(stops, isFrom, isTo) {
+  const to = stops.findIndex((s, i) => isTo(s) && stops.slice(0, i).some(isFrom));
+  if (to === -1) return null;
+  const from = stops.slice(0, to).findLastIndex(isFrom);
+  return { from: stops[from], to: stops[to] };
+}
+
+/** The longest part of the path without a stop, counting both ends. */
+export function longestEmptyM(d) {
+  const at = [0, ...d.stops.map((s) => s.orderAlong), d.riddenM];
+  return Math.max(...at.slice(1).map((m, i) => m - at[i]));
+}
+
+export function renderReport({ info, decisions, routes, stops, rejected, osm, legacy, knownAnswer }, limits, crossCheck) {
   const variants = routes.flatMap((r) => r.variants.map((v) => ({ r, v })));
   const directions = variants.flatMap(({ r, v }) => v.directions.map((d) => ({ r, v, d })));
   const label = (r, v) => (r.variants.length > 1 ? `${r.code} (${v.name})` : r.code);
@@ -54,7 +71,8 @@ export function renderReport({ info, decisions, routes, stops, rejected }, limit
   add(`- Directions: ${directions.length} (${count(directions, ({ d }) => d.reviewStatus === 'imported')} imported, ${count(directions, ({ d }) => d.reviewStatus === 'needs_review')} needs review)`,
     `- Directions with a known distance: ${count(directions, ({ d }) => d.distanceM !== null)}`,
     `- Stops: ${stops.length} (${count(stops, (s) => s.source === 'osm')} with an OSM position, ${count(stops, (s) => s.source === 'legacy')} old names without one)`,
-    `- Unnamed OSM stops left out: ${directions.reduce((n, { d }) => n + d.unnamedStops, 0)}`);
+    `- Unnamed OSM stops left out: ${directions.reduce((n, { d }) => n + d.unnamedStops, 0)}`,
+    `- Route stops: ${Object.entries(Object.groupBy(directions.flatMap(({ d }) => d.stops), (s) => s.method)).map(([m, all]) => `${all.length} ${m}`).join(', ')}`);
 
   add('## All routes');
   add('Stops and distance are outbound / inbound. "-" means the direction is missing.');
@@ -76,6 +94,13 @@ export function renderReport({ info, decisions, routes, stops, rejected }, limit
   add('Relations close to one of our codes. None was used silently; tell us if one should be.');
   add(table(['OSM code', 'Relation', 'Name', 'From', 'To', 'Why not'], rejected.filter((x) => x.group === 'candidate').map((x) => [x.ref, osmLink(x.relationId), x.name, x.from, x.to, x.reason])));
 
+  add('## Return trips that OSM codes differently');
+  add('The project owner approved these. Both routes need review. The real 04D relations stay out.');
+  add(table(['Code', 'Relation used', 'Code in OSM', 'Why', 'Fit'], Object.entries(decisions.returnUnderOtherCode).map(([code, x]) => {
+    const { v, d } = directions.find((y) => y.d.relationId === x.relation);
+    return [code, osmLink(x.relation), x.osmCode, x.reason, `starts ${v.turnsM[0]} m from the end of the outbound trip and ends ${v.turnsM[1]} m from its start; ${km(d.distanceM)} against ${km(byDirection(v, 'outbound').distanceM)}; ${d.stops.length} stops; ${d.gaps.length} gaps`];
+  })));
+
   const leftOut = routes.flatMap((r) => (r.leftOut ?? []).map((d) => ({ r, d })));
   add('## Missing directions');
   add(list(variants.filter(({ v }) => one(v)).map(({ r, v }) => {
@@ -87,14 +112,20 @@ export function renderReport({ info, decisions, routes, stops, rejected }, limit
   })));
 
   add('## Legacy routes');
-  add('No usable OSM relation has these codes. The old stop list is kept as one outbound direction, without positions or distance.');
-  add(list(variants.filter(({ v }) => isLegacy(v)).map(({ r, v }) => `**${r.code}** ${r.name}: ${v.directions[0].stops.length} stops${v.notes.length ? `. ${v.notes.join(' ')}` : ''}`)));
+  add('No usable OSM relation has these codes. The old stop list is kept as one outbound direction, without positions or distance. MI-05A keeps its old list because MI05-B is treated as another route.');
+  add(list(variants.filter(({ v }) => isLegacy(v)).map(({ r, v }) => `**${r.code}** ${r.name}: ${v.directions[0].stops.length} stops`)));
+
+  add('## Errors in the old stop lists');
+  add(`All ${legacy.routes.length} lists in \`data/legacy/routes.json\` were checked for a summary before the real list, wrong counts, repeats and odd order. Clear errors, taken out before anything else uses the list:`);
+  add(list(Object.entries(decisions.legacyListFixes).map(([code, x]) => `**${code}**: the first ${x.dropFirst} entries (${x.expect.join(', ')}). ${x.reason}`)));
+  add('Doubtful, not changed:');
+  add(list(Object.entries(decisions.legacyListDoubts).map(([code, x]) => `**${code}**: ${x}`)));
 
   add('## Name conflicts and notes');
   add('Our route name compared with the OSM name, terminals and stops.');
-  add(list(variants.flatMap(({ r, v }) => [...v.review.filter((x) => x.startsWith('our route name')).map((x) => x[0].toUpperCase() + x.slice(1) + '. **Needs review.**'), ...v.notes.filter((n) => !n.includes('twice in a row')), ...v.directions.flatMap((d) => d.notes.map((n) => `${d.direction}: ${n}`))].map((n) => `**${label(r, v)}**: ${n}`))));
-  add('Two directions of very different length (over 1.4 times). This can be real, because of one-way streets and downtown loops:');
-  add(list(variants.filter(({ v }) => both(v) && v.directions.every((d) => d.distanceM)).filter(({ v }) => Math.max(...v.directions.map((d) => d.distanceM)) > 1.4 * Math.min(...v.directions.map((d) => d.distanceM))).map(({ r, v }) => `**${label(r, v)}**: ${v.directions.map((d) => `${d.direction} ${km(d.distanceM)}`).join(', ')}`)));
+  add(list(variants.flatMap(({ r, v }) => [...v.review.filter((x) => x.startsWith('our route name')).map((x) => x[0].toUpperCase() + x.slice(1) + '. **Needs review.**'), ...v.notes, ...v.directions.flatMap((d) => d.notes.map((n) => `${d.direction}: ${n}`))].map((n) => `**${label(r, v)}**: ${n}`))));
+  add(`One direction at least ${limits.lengthRatio} times as long as the other. This can be real, because of one-way streets and downtown loops, but all of them need review:`);
+  add(list(variants.filter(({ v }) => both(v) && v.directions.every((d) => d.distanceM)).filter(({ v }) => Math.max(...v.directions.map((d) => d.distanceM)) >= limits.lengthRatio * Math.min(...v.directions.map((d) => d.distanceM))).map(({ r, v }) => `**${label(r, v)}**: ${v.directions.map((d) => `${d.direction} ${km(d.distanceM)}`).join(', ')}`)));
 
   add('## Gaps in paths');
   add(`A gap is a jump between member roads that do not touch. Its length is not counted as distance ridden. Over ${limits.bigGapM} m, the distance is unknown.`);
@@ -110,15 +141,34 @@ export function renderReport({ info, decisions, routes, stops, rejected }, limit
   })));
   add(list(Object.entries(decisions.singleRelationEnds).map(([id, x]) => `${osmLink(id)}: from "${x.from}" to "${x.to}". ${x.reason}`)));
 
+  const rebuilt = variants.filter(({ v }) => v.directions[0].kind === 'combined');
+  add('## Stops added to the old-style routes');
+  add(`OSM has no stop lists for these ${rebuilt.length} codes. Stops were added with \`match_method = inferred_from_path\`: named jeepney stops that OSM already has, in the order the path passes them. A stop counts only if:`);
+  add(`- it is within ${limits.besidePathM} m of the path, and not beside a gap`,
+    '- it is on the right of the direction of travel, because the Philippines drives on the right. This also holds on one-way roads',
+    '- if it is drawn on the road itself (within 1 m), the road is one-way, because otherwise its side is unknown',
+    '- no member road of another route that this path does not use is closer to it',
+    '- it is not only for the Cebu BRT, MyBus, coaches or ferries, and its name is a real name, not "Jeepney Stop"');
+  const percent = (part, all) => `${((100 * part) / all).toFixed(1)}%`;
+  add(`The rule was tried on the routes whose stops OSM does list: it found ${knownAnswer.foundAndListed} of ${knownAnswer.listed} (${percent(knownAnswer.foundAndListed, knownAnswer.listed)}), and ${percent(knownAnswer.foundAndListed, knownAnswer.found)} of what it found is listed. So some of these stops may not be used by the route. An old name is kept as \`name_match\` only for a place with no mapped stop, and dropped when an inferred stop is within ${limits.samePlaceM} m along the path.`);
+  add(table(['Code', 'Direction', 'Stops', 'Inferred', 'By old name', 'Distance', 'Longest stretch without a stop', 'Judgement'], rebuilt.flatMap(({ r, v }) => ['outbound', 'inbound'].map((name) => {
+    const d = byDirection(v, name);
+    if (!d) return [r.code, name, '-', '-', '-', '-', '-', '**poor**: direction missing'];
+    const empty = longestEmptyM(d);
+    return [r.code, name, d.stops.length, count(d.stops, (s) => s.method === 'inferred_from_path'), count(d.stops, (s) => s.method === 'name_match'), km(d.distanceM), km(empty),
+      ((problems) => (problems.length ? `**poor**: ${problems.join('; ')}` : 'usable, needs review'))([empty >= limits.emptyM && 'long stretch without a stop', v.directions.length === 1 && 'the other direction is missing', d.combined.unusedPercent > limits.unusedPercent && `${d.combined.unusedPercent}% of its streets unused`].filter(Boolean))];
+  }))));
+
   add('## Matched stops');
-  add(`Directions with fewer than ${limits.fewStops} named OSM stops. Our old stop names were matched to named OSM places within ${limits.nearPathM} m of the path. The order comes from the position on the path. Distances in brackets are from the start of the path, without gaps, and are only saved when the total distance is known.`);
-  for (const { r, v, d } of directions.filter((x) => /matched/.test(x.d.stopsFrom))) {
+  add(`Directions where OSM lists fewer than ${limits.fewStops} named stops. Our old stop names were matched to named OSM places within ${limits.nearPathM} m of the path. The order comes from the position on the path. Distances in brackets are from the start of the path, without gaps, and are only saved when the total distance is known. (i) marks an inferred stop, (n) one placed by its old name.`);
+  for (const { r, v, d } of directions.filter((x) => /matched|inferred/.test(x.d.stopsFrom))) {
     const streets = d.unmatched.filter((u) => u.reason.startsWith('street'));
     const others = d.unmatched.filter((u) => !u.reason.startsWith('street'));
     const reasons = new Map();
     for (const u of others) reasons.set(u.reason, [...(reasons.get(u.reason) ?? []), u.name]);
     add(`**${label(r, v)} ${d.direction}** (${d.from} to ${d.to})`);
-    add(`- Placed, in order: ${d.stops.map((s) => `${s.name} (${(s.orderAlong / 1000).toFixed(2)})`).join(', ')}`,
+    add(`- Placed, in order: ${d.stops.map((s) => `${s.name} (${(s.orderAlong / 1000).toFixed(2)})${{ inferred_from_path: ' (i)', name_match: ' (n)' }[s.method] ?? ''}`).join(', ')}`,
+      ...(d.replaced.length ? [`- Old names covered by an inferred stop: ${d.replaced.map((x) => (nameKey(x.name) === nameKey(x.by) ? x.name : `${x.name} (now ${x.by})`)).join(', ')}`] : []),
       `- Not matched, street names: ${streets.map((u) => u.name).join(', ') || 'none'}`,
       ...[...reasons].map(([reason, names]) => `- Not matched, ${reason}: ${names.join(', ')}`));
   }
@@ -139,6 +189,39 @@ export function renderReport({ info, decisions, routes, stops, rejected }, limit
   add(list(oldStops.filter((s) => s.aliases.length).map((s) => `${s.name} = ${s.aliases.join(' = ')}`)));
   add('Old spellings kept as aliases of an OSM stop on the same route:');
   add(list(osmStops.filter((s) => s.aliases.length).map((s) => `${s.name}: ${s.aliases.join(', ')}`)));
+
+  add('Aliases added by hand:');
+  add(list(decisions.stopAliases.map((x) => `${x.stop}: ${x.aliases.join(', ')}. Source: ${x.source} "CIT - Tres de Abril" is another stop and does not get them.`)));
+
+  add('## Stops twice in a row');
+  add('Two stops of the same name that follow each other in one direction are one stop there. The first is kept, unless only the second is beside the path. Repeats with other stops in between stay.');
+  add(table(['Code', 'Direction', 'Stop', 'Kept', 'Dropped', 'Apart'], directions.flatMap(({ r, v, d }) => d.droppedStops.map((x) => [label(r, v), d.direction, x.name, x.kept ? `${x.kept.osmType}/${x.kept.osmId}` : 'old list', x.dropped ? `${x.dropped.osmType}/${x.dropped.osmId}` : 'old list', x.metres === null ? 'no position' : `${x.metres} m`]))));
+
+  add('## Checked by riding: 10H and 10M');
+  add('The project owner confirmed by riding that 10H and 10M, from SM City to CIT-U, pass these places in this order: CTU, Cebu Metropolitan Cathedral, Jakosalem, Gaisano Capital South, Cebu City Medical Center, CIT-U.');
+  add('This confirms only that part of the inbound trip, not the full routes and not the way back. Neither route is marked as verified.');
+  const ridden = ['CTU', 'Cebu Metropolitan Cathedral', 'Jakosalem', 'Gaisano Capital South', 'Cebu City Medical Center', 'CIT'];
+  add(list(['10H', '10M'].map((code) => {
+    const d = directions.find((x) => x.r.code === code && x.d.direction === 'inbound').d;
+    const found = ridden.map((n) => d.stops.find((s) => s.name === n));
+    const agrees = found.every((s, i) => s && (!i || s.orderAlong > found[i - 1].orderAlong));
+    return `**${code} inbound**: the data ${agrees ? 'agrees' : '**does not agree**'}. ${[d.stops.find(isSmCity), ...found].filter(Boolean).map((s) => `${s.name} ${km(s.along)}`).join(', ')}`;
+  })));
+
+  add('## SM City Cebu and Colon Street');
+  add('Directions that stop at SM City Cebu and at a stop on Colon Street, in riding order. The street is the road the path uses at the stop, not the stop name. The last column lists the Colon Street ways on the path.');
+  const trips = (isFrom, isTo) => directions.map((x) => ({ ...x, ride: findRide(x.d.stops, isFrom, isTo) })).filter((x) => x.ride).map(({ r, v, d, ride }) => [
+    label(r, v), d.direction, `${ride.from.name} (${km(ride.from.along)})`, `${ride.to.name} (${km(ride.to.along)})`,
+    [...new Set(d.line.roadIds)].filter((id) => osm.ways.get(id)?.tags?.name === 'Colon Street').join(', ')]);
+  const rideTable = (body) => (body.length ? table(['Code', 'Direction', 'Board', 'Get off', 'Colon Street ways'], body) : 'None.');
+  add('SM City Cebu to Colon Street:', '', rideTable(trips(isSmCity, onColon)));
+  add('Colon Street to SM City Cebu:', '', rideTable(trips(onColon, isSmCity)));
+  const passesColon = (after) => directions.filter(({ d }) => {
+    if (d.source !== 'osm' || findRide(d.stops, ...(after ? [isSmCity, onColon] : [onColon, isSmCity]))) return false;
+    const sm = d.stops.filter(isSmCity).map((s) => s.segment);
+    return d.line.roadIds.some((id, i) => osm.ways.get(id)?.tags?.name === 'Colon Street' && sm.some((x) => (after ? x < i : x > i)));
+  }).map(({ r, v, d }) => `${label(r, v)} ${d.direction}`);
+  add(`These ride on Colon Street without a stop there, so they are not in the tables. After SM City Cebu: ${passesColon(true).join(', ') || 'none'}. Before it: ${passesColon(false).join(', ') || 'none'}.`);
 
   const far = [];
   const near = [];
@@ -175,9 +258,11 @@ export function renderReport({ info, decisions, routes, stops, rejected }, limit
     `4. Distance is the sum of haversine lengths along the path.`,
     `5. OSM stops keep the relation's order. Each is projected on the path so that distances never decrease. The saved path is rounded to 5 decimals (about 1 m).`,
     `6. Outbound follows the order of our route name. If that does not settle it, the order of our old stop list, then the OSM name.`,
-    `7. Two relations are one variant when each starts within ${limits.turnM} m of where the other ends, and they share a name or have swapped from/to tags.`);
+    `7. Two relations are one variant when each starts within ${limits.turnM} m of where the other ends, and they share a name or have swapped from/to tags.`,
+    '8. `street_name` of a route stop is the name of the road the path uses there. It is empty when OSM has no name, and for old lists.',
+    '9. `match_method` says how a stop got on a route: `osm_member`, `inferred_from_path`, `name_match` or `legacy`.');
   add('A direction needs review when any of these is true:');
-  add(`- the variant has only one direction, or uses the old list`, `- a gap over ${limits.bigGapM} m`, `- its stops were matched from our old list`, `- it was rebuilt from an old-style relation`,
+  add(`- the variant has only one direction, or uses the old list`, `- a gap over ${limits.bigGapM} m`, `- its stops were inferred from the path or matched from our old list`, `- one direction is at least ${limits.lengthRatio} times as long as the other`, `- its return trip has another code in OSM`, `- it was rebuilt from an old-style relation`,
     `- over ${limits.unusedPercent}% of the member roads are unused`, `- OSM lists a stop out of order, or over ${limits.stopOffsetM} m from the path`, `- OSM gives both directions the same from/to tags`,
     `- part of our route name appears nowhere in OSM for that code`, `- the two directions end over ${limits.turnM} m apart`);
 

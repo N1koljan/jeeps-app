@@ -3,3 +3,4 @@ osm/raw/*.json -text
 osm/*.overpassql text eol=lf
 osm/fetch-info.json text eol=lf
 generated/* text eol=lf
+legacy/*.json text eol=lf
