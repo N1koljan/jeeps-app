@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authService } from "../services/authService";
 
 const SignUpPage = () => {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [formData, setFormData] = useState({
     username: "",
     email: "",
@@ -45,20 +46,15 @@ const SignUpPage = () => {
         formData.password
       );
 
-      console.log("Sign up successful");
-
-      // Clear the token and user data from localStorage (don't auto-login)
-      authService.logout();
-
       // Redirect to signin with success message
       navigate("/signin", {
         state: {
-          message: "Account created successfully! Please sign in."
+          message: "Account created successfully! Please sign in.",
+          from: state?.from,
         }
       });
     } catch (err) {
-      console.error("Sign up error:", err);
-      setError(err.response?.data || "Sign up failed. Please try again.");
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -81,7 +77,7 @@ const SignUpPage = () => {
 
         {/* Error Message */}
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">
             {error}
           </div>
         )}
@@ -230,6 +226,7 @@ const SignUpPage = () => {
             Already have an account?{" "}
             <Link
               to="/signin"
+              state={{ from: state?.from }}
               className="text-green-600 font-semibold hover:text-green-700 hover:underline transition-colors"
             >
               Sign In

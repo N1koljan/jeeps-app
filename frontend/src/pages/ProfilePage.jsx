@@ -9,14 +9,43 @@ import {
   MdClose,
   MdStar,
 } from "react-icons/md";
-import Navbar from "../components/layout/Navbar";
+import PageHeader from "../components/layout/PageHeader";
+import PageLayout from "../components/layout/PageLayout";
+import {
+  EmptyMessage,
+  ErrorMessage,
+  Loading,
+  SignInLink,
+} from "../components/common/Feedback";
+import { useApiData } from "../hooks/useApiData";
+import { useSession } from "../hooks/useSession";
+import { getFavorites } from "../services/favoritesApi";
+import { getMyReviews } from "../services/reviewsApi";
 import { getUserProfile, updateUserProfile, logoutUser } from "../services/userApi";
-import { getUserFavoritesCount, getUserReviewsCount, getUserReviews } from "../services/statsApi";
+
+const getInitials = (username) =>
+  username
+    .split(" ")
+    .map((name) => name[0])
+    .join("")
+    .toUpperCase();
+
+// The number, or a dash when it could not be loaded.
+const countText = (items) => (items ? items.length : "-");
 
 const ProfilePage = () => {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { isSignedIn } = useSession();
+  const {
+    data: userData,
+    error,
+    loading,
+    reload,
+    updateData,
+  } = useApiData(getUserProfile, isSignedIn ? "profile" : null);
+  const userKey = userData ? `user-${userData.id}` : null;
+  const favorites = useApiData(getFavorites, userKey);
+  const reviews = useApiData(getMyReviews, userKey);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
@@ -24,17 +53,6 @@ const ProfilePage = () => {
   const [showPasswordSection, setShowPasswordSection] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-
-  // User data from backend
-  const [userData, setUserData] = useState({
-    id: null,
-    username: "",
-    email: "",
-    isActive: true,
-    createdAt: null,
-    updatedAt: null,
-    initials: "",
-  });
 
   // Form states
   const [editForm, setEditForm] = useState({
@@ -48,17 +66,6 @@ const ProfilePage = () => {
     pushNotifications: true,
     darkMode: false,
   });
-
-  // Activity data - fetch from backend (removed routesSearched)
-  const [activityData, setActivityData] = useState({
-    favoriteRoutes: 0,
-    reviewsGiven: 0,
-  });
-  const [loadingStats, setLoadingStats] = useState(true);
-
-  // Feedback history - fetch from backend
-  const [feedbackHistory, setFeedbackHistory] = useState([]);
-  const [loadingFeedback, setLoadingFeedback] = useState(false);
 
   // Auto-hide success/error messages after 5 seconds
   useEffect(() => {
@@ -75,156 +82,45 @@ const ProfilePage = () => {
     }
   }, [errorMessage]);
 
-  // Fetch user profile on component mount
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const profile = await getUserProfile();
-
-        const initials = profile.username
-          .split(" ")
-          .map((n) => n[0])
-          .join("")
-          .toUpperCase();
-
-        setUserData({
-          ...profile,
-          initials,
-        });
-      } catch (err) {
-        console.error("Failed to fetch profile:", err);
-        setError(err.message);
-
-        // If unauthorized, redirect to login
-        if (err.message.includes('401') || err.message.includes('Unauthorized')) {
-          localStorage.removeItem('token');
-          navigate('/signin');
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProfile();
-  }, [navigate]);
-
-  // Fetch user reviews/feedback when modal opens
-  useEffect(() => {
-    const fetchFeedback = async () => {
-      if (showFeedbackModal) {
-        try {
-          setLoadingFeedback(true);
-          const reviews = await getUserReviews();
-          setFeedbackHistory(reviews);
-        } catch (error) {
-          console.error('Failed to fetch feedback:', error);
-          setFeedbackHistory([]);
-        } finally {
-          setLoadingFeedback(false);
-        }
-      }
-    };
-
-    fetchFeedback();
-  }, [showFeedbackModal]);
-
-  // Fetch activity stats (removed route searches)
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        setLoadingStats(true);
-        console.log('Starting to fetch stats...');
-
-        // Fetch favorites count
-        let favoritesCount = 0;
-        try {
-          favoritesCount = await getUserFavoritesCount();
-          console.log('Favorites count:', favoritesCount);
-        } catch (error) {
-          console.error('Failed to fetch favorites:', error);
-          // Continue with default value
-        }
-
-        // Fetch reviews count
-        let reviewsCount = 0;
-        try {
-          reviewsCount = await getUserReviewsCount();
-          console.log('Reviews count:', reviewsCount);
-        } catch (error) {
-          console.error('Failed to fetch reviews:', error);
-          // Continue with default value
-        }
-
-        // Update state with all counts
-        setActivityData({
-          favoriteRoutes: favoritesCount,
-          reviewsGiven: reviewsCount,
-        });
-
-        console.log('Stats updated successfully:', {
-          favoriteRoutes: favoritesCount,
-          reviewsGiven: reviewsCount,
-        });
-      } catch (err) {
-        console.error('Unexpected error fetching stats:', err);
-        // Keep default values (0)
-      } finally {
-        setLoadingStats(false);
-      }
-    };
-
-    // Only fetch stats if user is loaded
-    if (userData.id) {
-      console.log('User ID found, fetching stats for user:', userData.id);
-      fetchStats();
-    } else {
-      console.log('No user ID, skipping stats fetch');
-    }
-  }, [userData.id]);
-
   const handleEditProfile = async (e) => {
     e.preventDefault();
-    setError(null);
     setSuccessMessage("");
     setErrorMessage("");
 
     try {
-      // Prepare update data - only send fields that are filled
-      const updateData = {};
+      if (
+        showPasswordSection &&
+        Boolean(editForm.currentPassword) !== Boolean(editForm.newPassword)
+      ) {
+        setErrorMessage("Enter both your current and your new password");
+        return;
+      }
+
+      // Only send fields that are filled
+      const changes = {};
 
       if (editForm.username && editForm.username !== userData.username) {
-        updateData.username = editForm.username;
+        changes.username = editForm.username;
       }
 
       if (editForm.email && editForm.email !== userData.email) {
-        updateData.email = editForm.email;
+        changes.email = editForm.email;
       }
 
       if (showPasswordSection && editForm.currentPassword && editForm.newPassword) {
-        updateData.currentPassword = editForm.currentPassword;
-        updateData.newPassword = editForm.newPassword;
+        changes.currentPassword = editForm.currentPassword;
+        changes.newPassword = editForm.newPassword;
       }
 
       // Only make API call if there are changes
-      if (Object.keys(updateData).length === 0) {
+      if (Object.keys(changes).length === 0) {
         setShowEditModal(false);
         return;
       }
 
-      const updatedProfile = await updateUserProfile(updateData);
+      const updatedProfile = await updateUserProfile(changes);
 
-      const initials = updatedProfile.username
-        .split(" ")
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase();
-
-      setUserData({
-        ...updatedProfile,
-        initials,
-      });
+      updateData(() => updatedProfile);
 
       // Reset form
       setEditForm({
@@ -239,8 +135,7 @@ const ProfilePage = () => {
       // Show success message
       setSuccessMessage("Profile updated successfully!");
     } catch (err) {
-      console.error("Failed to update profile:", err);
-      setErrorMessage(err.message || "Failed to update profile");
+      setErrorMessage(err.message);
     }
   };
 
@@ -252,16 +147,8 @@ const ProfilePage = () => {
   };
 
   const handleLogout = async () => {
-    try {
-      await logoutUser();
-      setShowLogoutModal(false);
-      navigate('/signin');
-    } catch (err) {
-      console.error("Logout error:", err);
-      // Even if API call fails, remove token and redirect
-      localStorage.removeItem('token');
-      navigate('/signin');
-    }
+    await logoutUser();
+    navigate("/signin");
   };
 
   const renderStars = (rating) => {
@@ -273,50 +160,38 @@ const ProfilePage = () => {
     ));
   };
 
-  // Loading state
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading profile...</p>
-        </div>
-      </div>
-    );
-  }
+  const header = (
+    <PageHeader icon="👤" title="My Profile">
+      <p>Manage your account and preferences</p>
+    </PageHeader>
+  );
 
-  // Error state
-  if (error && !userData.id) {
+  if (!userData) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-red-500 mb-4">{error}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600"
-          >
-            Retry
-          </button>
+      <PageLayout>
+        {header}
+        <div className="px-6 py-10 max-w-4xl mx-auto">
+          {!isSignedIn && (
+            <EmptyMessage icon="🔒" title="Please sign in">
+              <p className="text-gray-600 max-w-md mx-auto mb-6">
+                Sign in to see your profile. If you were signed in before, your
+                session has ended.
+              </p>
+              <SignInLink />
+            </EmptyMessage>
+          )}
+          {loading && <Loading message="Loading profile..." />}
+          {isSignedIn && error && (
+            <ErrorMessage message={error.message} onRetry={reload} />
+          )}
         </div>
-      </div>
+      </PageLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Navbar />
-
-      {/* Header Section */}
-      <div className="bg-gradient-to-br from-green-500 to-green-600 px-6 py-12 text-white">
-        <div className="max-w-7xl mx-auto">
-          <h1 className="text-3xl md:text-4xl font-bold mb-3 flex items-center gap-3">
-            <span className="text-4xl">👤</span> My Profile
-          </h1>
-          <p className="text-base opacity-95">
-            Manage your account and preferences
-          </p>
-        </div>
-      </div>
+    <PageLayout>
+      {header}
 
       {/* Success Alert */}
       {successMessage && (
@@ -344,7 +219,7 @@ const ProfilePage = () => {
       )}
 
       {/* Error Alert */}
-      {errorMessage && (
+      {errorMessage && !showEditModal && (
         <div className="px-6 pt-6">
           <div className="max-w-4xl mx-auto">
             <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3 animate-fade-in">
@@ -374,13 +249,13 @@ const ProfilePage = () => {
           {/* User Card */}
           <div className="bg-white rounded-xl p-8 mb-6 flex flex-col md:flex-row items-center gap-6 border border-gray-200">
             <div className="w-20 h-20 rounded-full bg-gradient-to-br from-green-500 to-green-600 text-white flex items-center justify-center text-3xl font-bold flex-shrink-0">
-              {userData.initials}
+              {getInitials(userData.username)}
             </div>
             <div className="flex-1 text-center md:text-left">
-              <h2 className="text-2xl font-bold text-gray-900 mb-1">
+              <h2 className="text-2xl font-bold text-gray-900 mb-1 break-all">
                 {userData.username}
               </h2>
-              <p className="text-sm text-gray-600">{userData.email}</p>
+              <p className="text-sm text-gray-600 break-all">{userData.email}</p>
               {userData.createdAt && (
                 <p className="text-xs text-gray-400 mt-1">
                   Member since {new Date(userData.createdAt).toLocaleDateString()}
@@ -438,7 +313,7 @@ const ProfilePage = () => {
             {/* Activity Section - Routes Searched removed */}
             <div className="bg-white rounded-xl p-6 border border-gray-200">
               <h3 className="text-lg font-bold text-gray-900 mb-4">Activity</h3>
-              {loadingStats ? (
+              {favorites.loading || reviews.loading ? (
                 <div className="flex items-center justify-center py-8">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
                 </div>
@@ -449,7 +324,7 @@ const ProfilePage = () => {
                       Favorite Routes
                     </span>
                     <span className="text-xl font-bold text-green-600">
-                      {activityData.favoriteRoutes}
+                      {countText(favorites.data)}
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-3">
@@ -457,7 +332,7 @@ const ProfilePage = () => {
                       Reviews Given
                     </span>
                     <span className="text-xl font-bold text-green-600">
-                      {activityData.reviewsGiven}
+                      {countText(reviews.data)}
                     </span>
                   </div>
                 </div>
@@ -538,6 +413,7 @@ const ProfilePage = () => {
                 </p>
               </div>
               <button
+                aria-label="Close"
                 className="text-gray-600 hover:text-gray-900 text-2xl transition-colors"
                 onClick={() => setShowEditModal(false)}
               >
@@ -635,6 +511,12 @@ const ProfilePage = () => {
                 )}
               </div>
 
+              {errorMessage && (
+                <p role="alert" className="mb-4 text-sm text-red-600">
+                  {errorMessage}
+                </p>
+              )}
+
               <div className="flex gap-3">
                 <button
                   type="button"
@@ -675,6 +557,7 @@ const ProfilePage = () => {
                 </p>
               </div>
               <button
+                aria-label="Close"
                 className="text-gray-600 hover:text-gray-900 text-2xl transition-colors"
                 onClick={() => setShowSettingsModal(false)}
               >
@@ -764,6 +647,7 @@ const ProfilePage = () => {
                 </p>
               </div>
               <button
+                aria-label="Close"
                 className="text-gray-600 hover:text-gray-900 text-2xl transition-colors"
                 onClick={() => setShowFeedbackModal(false)}
               >
@@ -771,11 +655,16 @@ const ProfilePage = () => {
               </button>
             </div>
             <div className="p-6 flex flex-col gap-4 min-h-[200px]">
-              {loadingFeedback ? (
+              {reviews.loading ? (
                 <div className="flex items-center justify-center py-12">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
                 </div>
-              ) : feedbackHistory.length === 0 ? (
+              ) : reviews.error ? (
+                <ErrorMessage
+                  message={reviews.error.message}
+                  onRetry={reviews.reload}
+                />
+              ) : !reviews.data?.length ? (
                 <div className="flex flex-col items-center justify-center py-15 text-center">
                   <p className="text-base font-semibold text-gray-600 mb-2">
                     No feedback yet
@@ -786,22 +675,20 @@ const ProfilePage = () => {
                 </div>
               ) : (
                 <>
-                  {feedbackHistory.map((feedback) => (
+                  {reviews.data.map((feedback) => (
                     <div
                       key={feedback.id}
                       className="p-4 bg-gray-50 rounded-lg border border-gray-200"
                     >
-                      {feedback.route && (
-                        <h4 className="text-base font-bold text-gray-900 mb-2">
-                          {feedback.route}
-                        </h4>
-                      )}
-                      <p className="text-sm text-gray-700 mb-3">
+                      <h4 className="text-base font-bold text-gray-900 mb-2">
+                        {feedback.routeCode} {feedback.routeName}
+                      </h4>
+                      <p className="text-sm text-gray-700 mb-3 break-words">
                         {feedback.comment}
                       </p>
                       <div className="flex justify-between items-center">
                         <span className="text-xs text-gray-600">
-                          {new Date(feedback.date).toLocaleDateString()}
+                          {new Date(feedback.createdAt).toLocaleDateString()}
                         </span>
                         <div className="flex gap-0.5">
                           {renderStars(feedback.rating)}
@@ -815,7 +702,7 @@ const ProfilePage = () => {
           </div>
         </div>
       )}
-    </div>
+    </PageLayout>
   );
 };
 

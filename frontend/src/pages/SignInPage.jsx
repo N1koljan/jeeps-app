@@ -40,14 +40,11 @@ const SignInPage = () => {
     setLoading(true);
 
     try {
-      const response = await authService.signIn(formData.email, formData.password);
-      console.log("Sign In successful:", response);
-
-      // Redirect to dashboard after successful signin
-      navigate("/dashboard");
+      await authService.signIn(formData.email, formData.password);
+      // Back to the page that asked to sign in, if any
+      navigate(location.state?.from ?? "/dashboard");
     } catch (err) {
-      console.error("Sign in error:", err);
-      setError(err.response?.data || "Invalid email or password");
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -80,7 +77,7 @@ const SignInPage = () => {
 
         {/* Error Message */}
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">
+          <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">
             {error}
           </div>
         )}
@@ -175,6 +172,7 @@ const SignInPage = () => {
             Don't have an account?{" "}
             <Link
               to="/signup"
+              state={{ from: location.state?.from }}
               className="text-green-600 font-semibold hover:text-green-700 hover:underline transition-colors"
             >
               Sign Up
