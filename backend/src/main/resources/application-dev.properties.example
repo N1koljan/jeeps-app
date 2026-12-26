@@ -1,0 +1,14 @@
+# Local development settings for the "dev" Spring profile.
+#
+# Copy this file to application-dev.properties (same folder) and fill in your
+# own values. application-dev.properties is git-ignored: never commit it.
+#
+# These keys fill the ${...} placeholders in application.properties.
+
+# MySQL user and password for the jeeps_db database
+DB_USERNAME=root
+DB_PASSWORD=change-me
+
+# JWT signing key: a long random string (at least 32 characters).
+# Generate one with:  openssl rand -base64 48
+JWT_SECRET=change-me-to-a-long-random-string-of-at-least-32-chars
