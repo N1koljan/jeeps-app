@@ -1,71 +1,59 @@
 package com.jeeps.backend.security;
 
+import com.jeeps.backend.model.User;
+import com.jeeps.backend.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.context.annotation.Lazy;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.List;
 
+/**
+ * Signs the request in when it has a good token of an active user. The principal is the user id, never the email.
+ * With any other token the request goes on as logged out, so public pages still work.
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private final JwtUtil jwtUtil;
-    private final UserDetailsService userDetailsService;
+    private static final String PREFIX = "Bearer ";
 
-    // Use @Lazy for UserDetailsService to break circular dependency
-    public JwtAuthenticationFilter(JwtUtil jwtUtil, @Lazy UserDetailsService userDetailsService) {
+    private final JwtUtil jwtUtil;
+    private final UserRepository userRepository;
+
+    public JwtAuthenticationFilter(JwtUtil jwtUtil, UserRepository userRepository) {
         this.jwtUtil = jwtUtil;
-        this.userDetailsService = userDetailsService;
+        this.userRepository = userRepository;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-
-        final String authorizationHeader = request.getHeader("Authorization");
-
-        String username = null;
-
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            try {
-                username = jwtUtil.extractUsername(authorizationHeader.substring(7));
-            } catch (Exception e) {
-                logger.debug("Ignored an invalid token: " + e.getMessage());
-            }
-        }
-
-        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            UserDetails userDetails = findActiveUser(username);
-
-            if (userDetails != null) {
-                UsernamePasswordAuthenticationToken authenticationToken =
-                        new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                authenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header != null && header.startsWith(PREFIX) && SecurityContextHolder.getContext().getAuthentication() == null) {
+            Long userId = readUserId(header.substring(PREFIX.length()));
+            if (userId != null && userRepository.findById(userId).filter(User::isUsable).isPresent()) {
+                var authentication = new UsernamePasswordAuthenticationToken(userId, null, List.of());
+                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                SecurityContextHolder.getContext().setAuthentication(authentication);
             }
         }
         chain.doFilter(request, response);
     }
 
-    /**
-     * Null for an unknown or deactivated user. The request then goes on as logged out, so public pages still work.
-     * The token itself was already checked: reading it fails when it is expired or the signature is wrong.
-     */
-    private UserDetails findActiveUser(String email) {
+    private Long readUserId(String token) {
         try {
-            UserDetails user = userDetailsService.loadUserByUsername(email);
-            return user.isEnabled() ? user : null;
-        } catch (UsernameNotFoundException e) {
+            return jwtUtil.readUserId(token);
+        } catch (RuntimeException e) {
+            // Only the kind of problem: the message can hold parts of the token.
+            logger.debug("Ignored a token: " + e.getClass().getSimpleName());
             return null;
         }
     }

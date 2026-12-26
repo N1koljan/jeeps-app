@@ -31,15 +31,15 @@ public class FavoriteService {
     }
 
     /** Newest first. Name, fare and distance are the current ones, not those from when the favorite was added. */
-    public List<FavoriteResponse> getUserFavorites(String email) {
-        List<Favorite> favorites = favoriteRepository.findByUserOrderByCreatedAtDescIdDesc(userService.findUser(email));
+    public List<FavoriteResponse> getUserFavorites(Long userId) {
+        List<Favorite> favorites = favoriteRepository.findByUserOrderByCreatedAtDescIdDesc(userService.findUser(userId));
         Map<String, RouteSummary> routes = routeService.summariesByCode(favorites.stream().map(Favorite::getRouteCode).toList());
         return favorites.stream().map(f -> toResponse(f, routes.get(f.getRouteCode()))).toList();
     }
 
     @Transactional
-    public FavoriteResponse addFavorite(String email, String routeCode) {
-        User user = userService.findUser(email);
+    public FavoriteResponse addFavorite(Long userId, String routeCode) {
+        User user = userService.findUser(userId);
         Route route = routeService.findRoute(routeCode);
         if (favoriteRepository.existsByUserAndRouteCode(user, route.getRouteCode())) throw ApiException.badRequest(ALREADY_ADDED);
 
@@ -56,14 +56,14 @@ public class FavoriteService {
     }
 
     @Transactional
-    public void removeFavorite(String email, String routeCode) {
-        if (favoriteRepository.deleteByUserAndRouteCode(userService.findUser(email), routeCode) == 0) {
+    public void removeFavorite(Long userId, String routeCode) {
+        if (favoriteRepository.deleteByUserAndRouteCode(userService.findUser(userId), routeCode) == 0) {
             throw ApiException.badRequest("Route not in favorites");
         }
     }
 
-    public boolean isFavorited(String email, String routeCode) {
-        return favoriteRepository.existsByUserAndRouteCode(userService.findUser(email), routeCode);
+    public boolean isFavorited(Long userId, String routeCode) {
+        return favoriteRepository.existsByUserAndRouteCode(userService.findUser(userId), routeCode);
     }
 
     private static FavoriteResponse toResponse(Favorite favorite, RouteSummary route) {

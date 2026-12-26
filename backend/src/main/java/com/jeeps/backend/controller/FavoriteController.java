@@ -4,7 +4,7 @@ import com.jeeps.backend.dto.AddFavoriteRequest;
 import com.jeeps.backend.dto.FavoriteResponse;
 import com.jeeps.backend.service.FavoriteService;
 import jakarta.validation.Valid;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,23 +29,23 @@ public class FavoriteController {
     }
 
     @GetMapping
-    public List<FavoriteResponse> getFavorites(Authentication authentication) {
-        return favoriteService.getUserFavorites(authentication.getName());
+    public List<FavoriteResponse> getFavorites(@AuthenticationPrincipal Long userId) {
+        return favoriteService.getUserFavorites(userId);
     }
 
     @PostMapping
-    public FavoriteResponse addFavorite(@Valid @RequestBody AddFavoriteRequest request, Authentication authentication) {
-        return favoriteService.addFavorite(authentication.getName(), request.routeCode());
+    public FavoriteResponse addFavorite(@Valid @RequestBody AddFavoriteRequest request, @AuthenticationPrincipal Long userId) {
+        return favoriteService.addFavorite(userId, request.routeCode());
     }
 
     @DeleteMapping("/{routeCode}")
-    public Map<String, String> removeFavorite(@PathVariable String routeCode, Authentication authentication) {
-        favoriteService.removeFavorite(authentication.getName(), routeCode);
+    public Map<String, String> removeFavorite(@PathVariable String routeCode, @AuthenticationPrincipal Long userId) {
+        favoriteService.removeFavorite(userId, routeCode);
         return Map.of("message", "Removed from favorites successfully");
     }
 
     @GetMapping("/check/{routeCode}")
-    public Map<String, Boolean> checkFavorite(@PathVariable String routeCode, Authentication authentication) {
-        return Map.of("isFavorited", favoriteService.isFavorited(authentication.getName(), routeCode));
+    public Map<String, Boolean> checkFavorite(@PathVariable String routeCode, @AuthenticationPrincipal Long userId) {
+        return Map.of("isFavorited", favoriteService.isFavorited(userId, routeCode));
     }
 }

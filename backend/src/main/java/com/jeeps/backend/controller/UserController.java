@@ -4,7 +4,7 @@ import com.jeeps.backend.dto.ProfileResponse;
 import com.jeeps.backend.dto.UpdateProfileRequest;
 import com.jeeps.backend.service.UserService;
 import jakarta.validation.Valid;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,18 +28,18 @@ public class UserController {
     }
 
     @GetMapping("/profile")
-    public ProfileResponse getProfile(Authentication authentication) {
-        return userService.getProfile(authentication.getName());
+    public ProfileResponse getProfile(@AuthenticationPrincipal Long userId) {
+        return userService.getProfile(userId);
     }
 
     @PutMapping("/profile")
-    public ProfileResponse updateProfile(@Valid @RequestBody UpdateProfileRequest request, Authentication authentication) {
-        return userService.updateProfile(authentication.getName(), request);
+    public ProfileResponse updateProfile(@Valid @RequestBody UpdateProfileRequest request, @AuthenticationPrincipal Long userId) {
+        return userService.updateProfile(userId, request);
     }
 
     @DeleteMapping("/account")
-    public Map<String, String> deactivateAccount(Authentication authentication) {
-        userService.deactivateAccount(authentication.getName());
+    public Map<String, String> deactivateAccount(@AuthenticationPrincipal Long userId) {
+        userService.deactivateAccount(userId);
         return Map.of("message", "Account deactivated successfully");
     }
 

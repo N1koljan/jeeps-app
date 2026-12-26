@@ -16,6 +16,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Service
 public class AuthService implements UserDetailsService {
 
@@ -33,17 +35,12 @@ public class AuthService implements UserDetailsService {
         this.authenticationManager = authenticationManager;
     }
 
-    /** A deactivated account is returned as disabled: it cannot sign in, and JwtAuthenticationFilter ignores its tokens. */
+    /** A deactivated account is returned as disabled: it cannot sign in. */
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         User user = userRepository.findByEmail(Emails.normalize(email))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getEmail())
-                .password(user.getPassword())
-                .authorities(new String[0])
-                .disabled(Boolean.FALSE.equals(user.getIsActive())) // no value counts as active
-                .build();
+        return new Account(user);
     }
 
     public AuthResponse signUp(SignUpRequest request) {
@@ -52,9 +49,9 @@ public class AuthService implements UserDetailsService {
 
     public AuthResponse signIn(SignInRequest request) {
         try {
-            String email = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())).getName();
-            return toResponse(userService.findUser(email));
+            Account account = (Account) authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())).getPrincipal();
+            return toResponse(userService.findUser(account.id));
         } catch (AuthenticationException e) {
             // The same answer for a wrong password, an unknown email and a deactivated account.
             throw ApiException.badRequest("Invalid email or password");
@@ -62,6 +59,16 @@ public class AuthService implements UserDetailsService {
     }
 
     private AuthResponse toResponse(User user) {
-        return new AuthResponse(jwtUtil.generateToken(user.getEmail()), user.getId(), user.getUsername(), user.getEmail());
+        return new AuthResponse(jwtUtil.generateToken(user.getId()), user.getId(), user.getUsername(), user.getEmail());
+    }
+
+    /** Keeps the id of the account whose password was checked, so the email is not looked up a second time. */
+    private static final class Account extends org.springframework.security.core.userdetails.User {
+        private final Long id;
+
+        private Account(User user) {
+            super(user.getEmail(), user.getPassword(), user.isUsable(), true, true, true, List.of());
+            this.id = user.getId();
+        }
     }
 }

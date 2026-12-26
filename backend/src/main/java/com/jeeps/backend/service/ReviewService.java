@@ -35,8 +35,8 @@ public class ReviewService {
         return reviewRepository.findByRouteCodeOrderByCreatedAtDesc(routeCode).stream().map(ReviewService::toResponse).toList();
     }
 
-    public List<ReviewResponseDTO> getUserReviews(String email) {
-        return reviewRepository.findByUserIdOrderByCreatedAtDesc(userService.findUser(email).getId()).stream()
+    public List<ReviewResponseDTO> getUserReviews(Long userId) {
+        return reviewRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
                 .map(ReviewService::toResponse).toList();
     }
 
@@ -47,8 +47,8 @@ public class ReviewService {
     }
 
     @Transactional
-    public ReviewResponseDTO addReview(ReviewRequestDTO request, String email) {
-        User user = userService.findUser(email);
+    public ReviewResponseDTO addReview(ReviewRequestDTO request, Long userId) {
+        User user = userService.findUser(userId);
         Route route = routeService.findRoute(request.getRouteCode());
         if (reviewRepository.existsByRouteCodeAndUserId(route.getRouteCode(), user.getId())) throw ApiException.badRequest(ALREADY_REVIEWED);
 
@@ -66,21 +66,21 @@ public class ReviewService {
     }
 
     @Transactional
-    public ReviewResponseDTO updateReview(Long reviewId, UpdateReviewRequestDTO request, String email) {
-        Review review = findOwnReview(reviewId, email, "You can only update your own reviews");
+    public ReviewResponseDTO updateReview(Long reviewId, UpdateReviewRequestDTO request, Long userId) {
+        Review review = findOwnReview(reviewId, userId, "You can only update your own reviews");
         review.setRating(request.getRating());
         review.setComment(request.getComment());
         return toResponse(reviewRepository.saveAndFlush(review));
     }
 
     @Transactional
-    public void deleteReview(Long reviewId, String email) {
-        reviewRepository.delete(findOwnReview(reviewId, email, "You can only delete your own reviews"));
+    public void deleteReview(Long reviewId, Long userId) {
+        reviewRepository.delete(findOwnReview(reviewId, userId, "You can only delete your own reviews"));
     }
 
-    private Review findOwnReview(Long reviewId, String email, String notYours) {
+    private Review findOwnReview(Long reviewId, Long userId, String notYours) {
         Review review = reviewRepository.findById(reviewId).orElseThrow(() -> ApiException.notFound("Review not found"));
-        if (!review.getUserId().equals(userService.findUser(email).getId())) throw ApiException.forbidden(notYours);
+        if (!review.getUserId().equals(userId)) throw ApiException.forbidden(notYours);
         return review;
     }
 

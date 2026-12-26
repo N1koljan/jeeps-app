@@ -39,4 +39,9 @@ public class User {
 
     @Column(name = "is_active")
     private Boolean isActive = true;
+
+    /** False only for a deactivated account: an old account without a value counts as active. */
+    public boolean isUsable() {
+        return !Boolean.FALSE.equals(isActive);
+    }
 }

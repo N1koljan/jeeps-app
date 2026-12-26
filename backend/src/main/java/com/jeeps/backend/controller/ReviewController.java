@@ -6,7 +6,7 @@ import com.jeeps.backend.dto.UpdateReviewRequestDTO;
 import com.jeeps.backend.service.ReviewService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,27 +42,27 @@ public class ReviewController {
     }
 
     @GetMapping("/user/my-reviews")
-    public Map<String, Object> getMyReviews(Authentication authentication) {
-        return Map.of("success", true, "reviews", reviewService.getUserReviews(authentication.getName()));
+    public Map<String, Object> getMyReviews(@AuthenticationPrincipal Long userId) {
+        return Map.of("success", true, "reviews", reviewService.getUserReviews(userId));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> addReview(@Valid @RequestBody ReviewRequestDTO request, Authentication authentication) {
+    public Map<String, Object> addReview(@Valid @RequestBody ReviewRequestDTO request, @AuthenticationPrincipal Long userId) {
         return Map.of("success", true, "message", "Review added successfully",
-                "review", reviewService.addReview(request, authentication.getName()));
+                "review", reviewService.addReview(request, userId));
     }
 
     @PutMapping("/{reviewId}")
     public Map<String, Object> updateReview(@PathVariable Long reviewId, @Valid @RequestBody UpdateReviewRequestDTO request,
-                                            Authentication authentication) {
+                                            @AuthenticationPrincipal Long userId) {
         return Map.of("success", true, "message", "Review updated successfully",
-                "review", reviewService.updateReview(reviewId, request, authentication.getName()));
+                "review", reviewService.updateReview(reviewId, request, userId));
     }
 
     @DeleteMapping("/{reviewId}")
-    public Map<String, Object> deleteReview(@PathVariable Long reviewId, Authentication authentication) {
-        reviewService.deleteReview(reviewId, authentication.getName());
+    public Map<String, Object> deleteReview(@PathVariable Long reviewId, @AuthenticationPrincipal Long userId) {
+        reviewService.deleteReview(reviewId, userId);
         return Map.of("success", true, "message", "Review deleted successfully");
     }
 }

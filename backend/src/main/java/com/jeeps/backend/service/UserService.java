@@ -28,9 +28,8 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    /** @param email from the token */
-    public User findUser(String email) {
-        return userRepository.findByEmail(Emails.normalize(email))
+    public User findUser(Long userId) {
+        return userRepository.findById(userId)
                 .orElseThrow(() -> ApiException.notFound("User not found"));
     }
 
@@ -48,13 +47,13 @@ public class UserService {
         return save(user);
     }
 
-    public ProfileResponse getProfile(String email) {
-        return toProfile(findUser(email));
+    public ProfileResponse getProfile(Long userId) {
+        return toProfile(findUser(userId));
     }
 
     @Transactional
-    public ProfileResponse updateProfile(String currentEmail, UpdateProfileRequest request) {
-        User user = findUser(currentEmail);
+    public ProfileResponse updateProfile(Long userId, UpdateProfileRequest request) {
+        User user = findUser(userId);
 
         String username = request.getUsername();
         if (username != null && !username.isEmpty() && !username.equals(user.getUsername())) {
@@ -79,8 +78,8 @@ public class UserService {
 
     /** The account stays in the database, with its favorites and reviews. */
     @Transactional
-    public void deactivateAccount(String email) {
-        findUser(email).setIsActive(false);
+    public void deactivateAccount(Long userId) {
+        findUser(userId).setIsActive(false);
     }
 
     /** Two requests at the same moment can both pass the checks above; then the database refuses the second one. */

@@ -9,7 +9,9 @@ Route data comes from OpenStreetMap: [© OpenStreetMap contributors](https://www
 ### Signing in
 Send the token from sign up or sign in as `Authorization: Bearer <token>`. It is valid for 24 hours.
 
-A token that is invalid, expired, for an unknown user or for a deactivated account counts as signed out: public endpoints answer as usual, protected ones answer 403. After an email change the old token no longer works, so the user must sign in again.
+The token belongs to the account, not to its email: after an email change it keeps working, and it never opens another account.
+
+A token that is invalid, expired, for an unknown user or for a deactivated account counts as signed out: public endpoints answer as usual, protected ones answer 403. Tokens from before this version, which held an email, also count as signed out: sign in again.
 
 ### Errors
 Every error has the same body. `message` repeats `error`. `fields` is there only for invalid fields.
@@ -441,7 +443,7 @@ Plain text: `Auth API is working!`
 ```
 
 ### PUT /api/user/profile
-Body, all optional: `username`, `email`, and `currentPassword` with `newPassword`. The response is the new profile. 400: `Email already exists`, `Username already exists`, `Current password is incorrect`.
+Body, all optional: `username`, `email`, and `currentPassword` with `newPassword`. The response is the new profile. The current token keeps working; after an email change, sign in with the new email. 400: `Email already exists`, `Username already exists`, `Current password is incorrect`.
 
 ### DELETE /api/user/account
 Deactivates the account. Nothing is deleted. Its tokens stop working at once.
