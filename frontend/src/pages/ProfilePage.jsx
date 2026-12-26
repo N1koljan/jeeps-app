@@ -33,9 +33,8 @@ const getInitials = (username) =>
 // The number, or a dash when it could not be loaded.
 const countText = (items) => (items ? items.length : "-");
 
-const ProfilePage = () => {
+const ProfileContent = ({ isSignedIn }) => {
   const navigate = useNavigate();
-  const { isSignedIn } = useSession();
   const {
     data: userData,
     error,
@@ -704,6 +703,11 @@ const ProfilePage = () => {
       )}
     </PageLayout>
   );
+};
+
+const ProfilePage = () => {
+  const { isSignedIn, userId } = useSession();
+  return <ProfileContent key={userId} isSignedIn={isSignedIn} />;
 };
 
 export default ProfilePage;

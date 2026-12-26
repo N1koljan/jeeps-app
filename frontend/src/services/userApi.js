@@ -1,5 +1,5 @@
 import api from "./api";
-import { clearSession, saveUser } from "./session";
+import { endSession, getToken, saveUser } from "./session";
 
 export const getUserProfile = async () => {
   const { data } = await api.get("/user/profile");
@@ -16,16 +16,18 @@ export const updateUserProfile = async (changes) => {
 
 // The server keeps no sessions, so the local one ends even if the call fails.
 export const logoutUser = async () => {
+  const token = getToken();
   try {
     await api.post("/user/logout");
   } catch {
     // Nothing to undo on the server.
   } finally {
-    clearSession();
+    endSession(token);
   }
 };
 
 export const deactivateAccount = async () => {
+  const token = getToken();
   await api.delete("/user/account");
-  clearSession();
+  endSession(token);
 };

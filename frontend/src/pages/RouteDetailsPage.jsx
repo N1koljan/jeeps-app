@@ -46,13 +46,12 @@ const Unverified = () => (
   <span className="text-xs font-normal text-gray-500">(unverified)</span>
 );
 
-const RouteDetails = ({ route }) => {
+const RouteDetails = ({ route, userId, onSignInRequired }) => {
   const { routeCode } = route;
-  const { isSignedIn, user } = useSession();
+  const isSignedIn = userId !== undefined;
   const { toasts, showToast, removeToast } = useToasts();
   const [searchParams, setSearchParams] = useSearchParams();
   const [savingFavorite, setSavingFavorite] = useState(false);
-  const [signInMessage, setSignInMessage] = useState("");
   // null when closed; otherwise { review }, without a review for a new one.
   const [reviewDialog, setReviewDialog] = useState(null);
 
@@ -81,7 +80,7 @@ const RouteDetails = ({ route }) => {
     );
 
   const askToSignIn = (action) =>
-    setSignInMessage(`You need an account to ${action}.`);
+    onSignInRequired(`You need an account to ${action}.`);
 
   const handleToggleFavorite = async () => {
     if (!isSignedIn) {
@@ -160,10 +159,12 @@ const RouteDetails = ({ route }) => {
                 </span>
                 <span>
                   <span className="font-semibold text-lg">
-                    Estimated fare from {formatPeso(route.minimumFare.regular)}
-                  </span>{" "}
-                  (students, seniors and PWDs from{" "}
-                  {formatPeso(route.minimumFare.discounted)})
+                    {route.minimumFare
+                      ? `Estimated fare from ${formatPeso(route.minimumFare.regular)}`
+                      : "Fare unknown"}
+                  </span>
+                  {route.minimumFare &&
+                    ` (students, seniors and PWDs from ${formatPeso(route.minimumFare.discounted)})`}
                 </span>
               </div>
             </div>
@@ -207,7 +208,7 @@ const RouteDetails = ({ route }) => {
             )}
             <RouteReviews
               reviewData={reviewData}
-              userId={user?.id}
+              userId={userId}
               onWrite={() => openReview()}
               onEdit={openReview}
               onDelete={handleDeleteReview}
@@ -282,18 +283,15 @@ const RouteDetails = ({ route }) => {
           onClose={() => setReviewDialog(null)}
         />
       )}
-      {signInMessage && (
-        <SignInDialog
-          message={signInMessage}
-          onClose={() => setSignInMessage("")}
-        />
-      )}
     </>
   );
 };
 
 const RouteDetailsPage = () => {
   const { code } = useParams();
+  const { isSignedIn, userId } = useSession();
+  // Kept here, because RouteDetails starts again when the session ends.
+  const [signInMessage, setSignInMessage] = useState("");
   const { data: route, error, loading, reload } = useApiData(getRouteByCode, code);
   const browseLink = (
     <ButtonLink to="/routes" variant={error?.status === 404 ? "primary" : "secondary"}>
@@ -304,7 +302,18 @@ const RouteDetailsPage = () => {
   if (route) {
     return (
       <PageLayout>
-        <RouteDetails key={route.routeCode} route={route} />
+        <RouteDetails
+          key={`${route.routeCode}-${userId}`}
+          route={route}
+          userId={userId}
+          onSignInRequired={setSignInMessage}
+        />
+        {signInMessage && !isSignedIn && (
+          <SignInDialog
+            message={signInMessage}
+            onClose={() => setSignInMessage("")}
+          />
+        )}
       </PageLayout>
     );
   }

@@ -1,9 +1,12 @@
 import { formatPeso } from "../../utils/format";
 
 // The estimated fare for a known distance. Without a fare, the minimum is shown
-// as "from", because the real one is not known.
+// as "from", because the real one is not known. Without both, it is unknown.
 const FareEstimate = ({ fare, minimumFare }) => {
   const amounts = fare ?? minimumFare;
+  if (!amounts) {
+    return <p className="text-sm text-gray-600">Fare unknown</p>;
+  }
   const prefix = fare ? "" : "from ";
 
   return (

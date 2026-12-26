@@ -62,8 +62,7 @@ const FavoriteCard = ({ favorite, onRemove }) => (
   </div>
 );
 
-const FavoritesPage = () => {
-  const { isSignedIn } = useSession();
+const FavoritesContent = ({ isSignedIn }) => {
   const { toasts, showToast, removeToast } = useToasts();
   const {
     data: favorites,
@@ -132,6 +131,11 @@ const FavoritesPage = () => {
       </div>
     </PageLayout>
   );
+};
+
+const FavoritesPage = () => {
+  const { isSignedIn, userId } = useSession();
+  return <FavoritesContent key={userId} isSignedIn={isSignedIn} />;
 };
 
 export default FavoritesPage;

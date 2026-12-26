@@ -1,21 +1,9 @@
-import { useMemo, useSyncExternalStore } from "react";
-import {
-  getStoredUserText,
-  getToken,
-  subscribeToSession,
-} from "../services/session";
+import { useSyncExternalStore } from "react";
+import { getSession, subscribeToSession } from "../services/session";
 
-const parseUser = (text) => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-};
-
+// Data and forms of an account belong in a component with userId as its key, so
+// they are thrown away when another account signs in, also from another tab.
 export const useSession = () => {
-  const token = useSyncExternalStore(subscribeToSession, getToken);
-  const userText = useSyncExternalStore(subscribeToSession, getStoredUserText);
-  const user = useMemo(() => parseUser(userText), [userText]);
-  return { isSignedIn: Boolean(token), user: token ? user : null };
+  const session = useSyncExternalStore(subscribeToSession, getSession);
+  return { isSignedIn: session !== null, userId: session?.user.id };
 };

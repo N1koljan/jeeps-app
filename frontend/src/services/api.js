@@ -1,6 +1,6 @@
 import axios from "axios";
 import { API_BASE_URL } from "../constants/apiConfig";
-import { clearSession, getToken } from "./session";
+import { endSession, getToken } from "./session";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -30,10 +30,8 @@ api.interceptors.response.use(
       status === 401 || (status === 403 && apiMessage === "Please sign in");
 
     if (error.signInRequired) {
-      const sentToken = error.config?.headers?.Authorization;
-      if (sentToken && sentToken === `Bearer ${getToken()}`) {
-        clearSession();
-      }
+      const sentToken = error.config?.headers?.Authorization?.replace("Bearer ", "");
+      if (sentToken) endSession(sentToken);
     }
 
     error.status = status;

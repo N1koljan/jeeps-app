@@ -1,36 +1,66 @@
-// The signed-in session, kept in localStorage.
-const TOKEN_KEY = "token";
-const USER_KEY = "user";
+// The signed-in session, { token, user }, kept in localStorage as one item so
+// the token and the user always belong together, also when another tab signs in.
+const STORAGE_KEY = "session";
+
+const readStored = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return session?.token && session.user ? session : null;
+  } catch {
+    return null;
+  }
+};
+
+// What this tab shows and sends. It changes together with the page, so a form of
+// one account is never sent with the token of another.
+let current = readStored();
 const listeners = new Set();
 
-const notify = () => listeners.forEach((listener) => listener());
+const setCurrent = (session) => {
+  current = session;
+  listeners.forEach((listener) => listener());
+};
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY) || null;
+const refresh = () => setCurrent(readStored());
 
-export const getStoredUserText = () => localStorage.getItem(USER_KEY);
+// Another tab signed in or out, or the browser restored this page.
+window.addEventListener("storage", refresh);
+window.addEventListener("pageshow", (event) => event.persisted && refresh());
 
+// These held the session before.
+localStorage.removeItem("token");
+localStorage.removeItem("user");
+
+const store = (session) => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  setCurrent(session);
+};
+
+export const getSession = () => current;
+
+export const getToken = () => current?.token ?? null;
+
+export const saveSession = ({ token, id, username, email }) =>
+  store({ token, user: { id, username, email } });
+
+// Updates the user of the session. Ignored when another account signed in
+// since the data was requested.
 export const saveUser = ({ id, username, email }) => {
-  localStorage.setItem(USER_KEY, JSON.stringify({ id, username, email }));
-  notify();
+  const stored = readStored();
+  if (stored?.user.id === id && current?.user.id === id) {
+    store({ ...stored, user: { id, username, email } });
+  }
 };
 
-export const saveSession = ({ token, ...user }) => {
-  localStorage.setItem(TOKEN_KEY, token);
-  saveUser(user);
+// Ends the session of this token. A newer session stays.
+export const endSession = (token) => {
+  if (readStored()?.token === token) {
+    localStorage.removeItem(STORAGE_KEY);
+  }
+  refresh();
 };
 
-export const clearSession = () => {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-  notify();
-};
-
-// Calls listener on every change, also from another tab.
 export const subscribeToSession = (listener) => {
   listeners.add(listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", listener);
-  };
+  return () => listeners.delete(listener);
 };
