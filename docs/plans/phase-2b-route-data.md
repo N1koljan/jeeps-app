@@ -80,9 +80,9 @@ Direct rides:
 | --- | --- |
 | 1. Plan | Approved |
 | 2. Import route data (files only) | Done after user review. No route is verified |
-| 3. Backend | Built and tested on the embedded database. Waiting for approval to run the migrations on Supabase |
-| 4. Frontend | Not started |
-| 5. Check | Not started |
+| 3. Backend | Done, including the approved Supabase run (baseline at V1, then V2 to V7). Tokens now identify users by id |
+| 4. Frontend | Built |
+| 5. Check | In progress |
 
 ## Changes after the Step 2 review
 - OSM usernames are removed from the raw files.

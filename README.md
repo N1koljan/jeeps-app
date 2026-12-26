@@ -22,12 +22,15 @@ jeeps-app/
 │   ├── pom.xml
 │   └── src/main/
 │       ├── java/com/jeeps/backend/
+│       │   ├── config/              Clock set to Philippine time
 │       │   ├── controller/          REST endpoints (/api/auth, /api/routes, ...)
 │       │   ├── dto/                 Request and response objects
-│       │   ├── model/               JPA entities: User, Route, Review, Favorite
+│       │   ├── exception/           One error format for the whole API
+│       │   ├── model/               JPA entities: User, Favorite, Review, Route,
+│       │   │                        RouteDirection, RouteStop, Stop, FareRate
 │       │   ├── repository/          Spring Data repositories
 │       │   ├── security/            JWT filter and Spring Security config
-│       │   └── service/             Business logic
+│       │   └── service/             Business logic: login, fares, place search, direct rides
 │       └── resources/
 │           ├── application.properties                  Shared config (no secrets)
 │           ├── application-dev.properties.example      Template for your local secrets
@@ -37,10 +40,15 @@ jeeps-app/
 ├── scripts/osm/                     Builds the route data from OpenStreetMap
 └── frontend/                        React + Vite app (port 5173)
     └── src/
-        ├── components/              Shared UI (Navbar)
-        ├── constants/apiConfig.js   Backend API base URL
+        ├── components/
+        │   ├── common/              Messages and the sign-in dialog
+        │   ├── layout/              Navbar, page header and page layout
+        │   └── routes/              Route cards, rides, stops, fares, map and reviews
+        ├── constants/               Backend API base URL and Google map links
+        ├── hooks/                   Loading data, the session and short messages
         ├── pages/                   One file per page
-        └── services/                API calls to the backend
+        ├── services/                API calls to the backend and the stored session
+        └── utils/                   Text for distances, fares, places and routes
 ```
 
 ## Prerequisites

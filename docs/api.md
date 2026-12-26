@@ -34,6 +34,7 @@ Every error has the same body. `message` repeats `error`. `fields` is there only
 | 403 | Not signed in (`Please sign in`), or someone else's review |
 | 404 | The route, review or address does not exist |
 | 500 | `Something went wrong` |
+| 503 | `The service is not available right now. Please try again later.` The token could not be checked, for example because the database is down. The user is still signed in: keep the token |
 
 ### Common values
 | Field | Values |
@@ -322,7 +323,7 @@ Shown for `from=SM City Cebu&to=CIT-U`.
 **How names are compared**
 - Case, accents, punctuation and spaces do not matter: `CIT-U` equals `citu`. Short forms are equal: `St` and `Street`, `Ave` and `Avenue`, and similar.
 - A partial match needs whole words in a row: `Colon` finds "Metro Colon" but not "Colonnade Mall".
-- Every match counts. In each direction an exact match is preferred over a partial one, then the shorter ride. Boarding always comes before getting off. A ride never continues past the end of a direction, also on a loop.
+- Every match counts. In each direction an exact match is preferred over a partial one, then the shorter ride: by metres when both distances are known, else by number of stops. Boarding always comes before getting off. A ride never continues past the end of a direction, also on a loop.
 - There is one result per direction: rides where both places match exactly first, then partial ones, each by distance (unknown last).
 
 **Matched places**
@@ -334,7 +335,7 @@ Shown for `from=SM City Cebu&to=CIT-U`.
 | Value | Meaning |
 | --- | --- |
 | `rides_found` | See `rides` |
-| `no_direct_ride` | Both places are known, but no direction links them |
+| `no_direct_ride` | Both places are known, but no direction links them. Also when a terminal is only the start of a direction and the user wants to get off there, or the other way round |
 | `choose_place` | A place is unknown or too vague. Nothing is guessed; let the user pick from `fromSuggestions` or `toSuggestions`. They can be empty |
 
 A place is too vague when:
