@@ -10,7 +10,7 @@ import { renderSql } from './sql.mjs';
 
 const read = (file) => readFile(path.join(ROOT, file), 'utf8');
 const output = JSON.parse(await read('data/generated/route-data.json'));
-const sql = await read('data/generated/V5__route_data.sql');
+const sql = await read('backend/src/main/resources/db/migration/V5__route_data.sql');
 const report = await read('docs/route-data-report.md');
 const decisions = JSON.parse(await read('scripts/osm/decisions.json'));
 const legacySource = JSON.parse(await read('data/legacy/routes.json'));

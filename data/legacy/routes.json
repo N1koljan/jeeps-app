@@ -1,5 +1,5 @@
 {
- "note": "The app's original 53 routes, copied unchanged from backend/src/main/resources/data.sql.backup (seed data written before the OpenStreetMap import). Nobody recorded where the stops, distances, fares, times and ratings came from, so none of them is reliable. Known errors are kept here and corrected in scripts/osm/decisions.json.",
+ "note": "The app's original 53 routes, copied unchanged from the former data.sql.backup (seed data written before the OpenStreetMap import). Nobody recorded where the stops, distances, fares, times and ratings came from, so none of them is reliable. Known errors are kept here and corrected in scripts/osm/decisions.json.",
  "routes": [
   {
    "route_code": "01C",

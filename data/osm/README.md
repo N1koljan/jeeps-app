@@ -1,6 +1,6 @@
 # OpenStreetMap data
 
-Contains information from OpenStreetMap: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), made available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Files in `data/generated` are derived from it, so the same licence applies to them.
+Contains information from OpenStreetMap: [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), made available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). `data/generated/route-data.json` and the V5 migration are derived from it, so the same licence applies to them.
 
 | File | What it is |
 | --- | --- |
@@ -23,4 +23,4 @@ Run from the repository root with Node 24. Nothing to install.
 
 Choices made by hand are in `scripts/osm/decisions.json`. The findings are in `docs/route-data-report.md`.
 
-Do not regenerate `V5__route_data.sql` after it has run on a database. Later changes need a new migration.
+The build also writes `backend/src/main/resources/db/migration/V5__route_data.sql`. Do not regenerate it after it has run on a database. Later changes need a new migration.

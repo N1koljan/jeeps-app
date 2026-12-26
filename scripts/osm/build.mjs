@@ -3,7 +3,7 @@
 //
 //   node scripts/osm/build.mjs
 //
-// Writes data/generated/route-data.json, data/generated/V5__route_data.sql and docs/route-data-report.md
+// Writes data/generated/route-data.json, backend/src/main/resources/db/migration/V5__route_data.sql and docs/route-data-report.md
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -554,7 +554,7 @@ export async function run() {
   const output = toOutput(data);
   await mkdir(path.join(ROOT, 'data/generated'), { recursive: true });
   await writeFile(path.join(ROOT, 'data/generated/route-data.json'), `${JSON.stringify(output, null, 1)}\n`);
-  await writeFile(path.join(ROOT, 'data/generated/V5__route_data.sql'), renderSql(output));
+  await writeFile(path.join(ROOT, 'backend/src/main/resources/db/migration/V5__route_data.sql'), renderSql(output));
   const crossCheck = await readFile(path.join(ROOT, 'scripts/osm/cross-check.md'), 'utf8');
   await writeFile(path.join(ROOT, 'docs/route-data-report.md'), renderReport(data, LIMITS, crossCheck.replaceAll('\r\n', '\n')));
   console.log(`${output.directions.length} directions, ${output.stops.length} stops, ${output.directions.reduce((n, d) => n + d.stops.length, 0)} route stops written`);
