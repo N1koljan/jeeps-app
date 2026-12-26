@@ -1,59 +1,141 @@
-## 🚀 Running the Application
+# JeePS
 
-### Backend Setup (Spring Boot)
+JeePS is a web app for finding and comparing jeepney routes in Cebu. Users can
+browse and search routes, see stops, fares and a route map, get route
+suggestions between two places, save favorites, and write reviews.
 
-1. **Create your local configuration file**
+## Tech stack
 
-   Create `backend/src/main/resources/application-dev.properties`:
-```properties
-DB_USERNAME=root
-DB_PASSWORD=your_mysql_password
-JWT_SECRET=yourSecretKeyMustBeAtLeast32CharactersLongForSecurity
+| Part     | Technology                                                       |
+| -------- | ---------------------------------------------------------------- |
+| Frontend | React 19, Vite 7, Tailwind CSS, React Router, Axios              |
+| Backend  | Java 21, Spring Boot 3.4 (Web, Data JPA, Security, Validation), JWT (jjwt) |
+| Database | MySQL 8                                                          |
+| Build    | npm (frontend), Maven via the included wrapper (backend)          |
+
+## Folder structure
+
+```
+jeeps-app/
+├── backend/                         Spring Boot API (port 8080)
+│   ├── mvnw, mvnw.cmd, .mvn/        Maven wrapper (no Maven install needed)
+│   ├── pom.xml
+│   └── src/main/
+│       ├── java/com/jeeps/backend/
+│       │   ├── controller/          REST endpoints (/api/auth, /api/routes, ...)
+│       │   ├── dto/                 Request and response objects
+│       │   ├── model/               JPA entities: User, Route, Review, Favorite
+│       │   ├── repository/          Spring Data repositories
+│       │   ├── security/            JWT filter and Spring Security config
+│       │   └── service/             Business logic
+│       └── resources/
+│           ├── application.properties                  Shared config (no secrets)
+│           ├── application-dev.properties.example      Template for your local secrets
+│           └── data.sql.backup                         Route seed data
+└── frontend/                        React + Vite app (port 5173)
+    └── src/
+        ├── components/              Shared UI (Navbar)
+        ├── constants/apiConfig.js   Backend API base URL
+        ├── pages/                   One file per page
+        └── services/                API calls to the backend
 ```
 
-2. **Run with Maven Wrapper**
+## Prerequisites
 
-   **Mac/Linux:**
-```bash
+- **Java 21** (JDK). `pom.xml` sets `java.version` to 21.
+- **MySQL 8**, running on `localhost:3306`.
+- **Node.js 20.19+ or 22.12+** (required by Vite 7) and npm.
+
+Maven itself is not required: use the wrapper in `backend/`.
+
+## Setup
+
+### 1. Database
+
+Create an empty database. The tables are created automatically by the backend
+the first time it starts (`spring.jpa.hibernate.ddl-auto=update`).
+
+```sql
+CREATE DATABASE jeeps_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+### 2. Backend
+
+1. **Create your local config.** Copy the template and fill in your values:
+
+   ```bash
+   cd backend/src/main/resources
+   cp application-dev.properties.example application-dev.properties
+   ```
+
+   In `application-dev.properties` set:
+
+   - `DB_USERNAME` and `DB_PASSWORD`: your MySQL login.
+   - `JWT_SECRET`: a long random string, at least 32 characters. For example,
+     generate one with `openssl rand -base64 48`.
+
+   `application-dev.properties` is git-ignored. Never commit it. Instead of the
+   file, you can also set `DB_USERNAME`, `DB_PASSWORD` and `JWT_SECRET` as
+   environment variables.
+
+2. **Run the backend with the `dev` profile** from the `backend/` folder:
+
+   macOS / Linux:
+
+   ```bash
    cd backend
-   chmod +x mvnw  # First time only
    ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-```
+   ```
 
-**Windows:**
-```bash
-  Command Prompt
+   Windows (Command Prompt):
+
+   ```bat
    cd backend
    mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
-   
-  Powershell
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
    cd backend
-   $env:SPRING_PROFILES_ACTIVE="dev"
-   ./mvnw spring-boot:run
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+   ```
+
+   Or, in your IDE, run `BackendApplication.java` with the active profile set
+   to `dev` (IntelliJ: Run Configuration → Active profiles; Eclipse/STS/VS
+   Code: program argument `--spring.profiles.active=dev`).
+
+3. The API runs on `http://localhost:8080`. Check it with
+   `http://localhost:8080/api/routes` (returns `[]` until you load the seed data).
+
+### 3. Seed data (optional)
+
+`backend/src/main/resources/data.sql.backup` contains the jeepney routes. It is
+**not** loaded automatically (`spring.sql.init.mode=never`). Load it by hand
+after the backend has started once, so the tables exist:
+
+> **Warning:** the script starts with `DELETE FROM reviews;` and
+> `DELETE FROM routes;`. It **deletes all existing routes and all reviews**
+> before inserting the routes again. Do not run it on a database whose data
+> you want to keep.
+
+```bash
+mysql -u root -p --default-character-set=utf8mb4 jeeps_db < backend/src/main/resources/data.sql.backup
 ```
 
-3. **Or configure your IDE**
+Or open the file in MySQL Workbench and run it against `jeeps_db`. Use UTF-8:
+fares contain the `₱` character.
 
-   **IntelliJ:**
-    - Open `BackendApplication.java`
-    - Modify Run Configuration
-    - Set Active profiles to: `dev`
+### 4. Frontend
 
-   **Eclipse/STS:**
-    - Run Configurations → Arguments
-    - Add: `--spring.profiles.active=dev`
-
-   **VS Code:**
-    - Edit `.vscode/launch.json`
-    - Add: `"args": "--spring.profiles.active=dev"`
-
-4. **Backend runs on:** `http://localhost:8080`
-
-### Frontend Setup (React + Vite)
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Frontend runs on: `http://localhost:5173`
+The app runs on `http://localhost:5173` and calls the backend at
+`http://localhost:8080/api` (set in `frontend/src/constants/apiConfig.js`).
+The backend only accepts browser requests from `http://localhost:5173` (CORS).
+
+To make a production build: `npm run build` (output in `frontend/dist/`).
