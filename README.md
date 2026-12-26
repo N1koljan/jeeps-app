@@ -10,7 +10,7 @@ suggestions between two places, save favorites, and write reviews.
 | -------- | ---------------------------------------------------------------- |
 | Frontend | React 19, Vite 7, Tailwind CSS, React Router, Axios              |
 | Backend  | Java 21, Spring Boot 3.4 (Web, Data JPA, Security, Validation), JWT (jjwt) |
-| Database | MySQL 8                                                          |
+| Database | PostgreSQL, hosted on Supabase                                   |
 | Build    | npm (frontend), Maven via the included wrapper (backend)          |
 
 ## Folder structure
@@ -43,21 +43,34 @@ jeeps-app/
 ## Prerequisites
 
 - **Java 21** (JDK). `pom.xml` sets `java.version` to 21.
-- **MySQL 8**, running on `localhost:3306`.
+- A **Supabase** project (free tier is fine). The app uses only its PostgreSQL
+  database; login is handled by the backend with Spring Security and JWT.
 - **Node.js 20.19+ or 22.12+** (required by Vite 7) and npm.
 
 Maven itself is not required: use the wrapper in `backend/`.
 
 ## Setup
 
-### 1. Database
+### 1. Database (Supabase)
 
-Create an empty database. The tables are created automatically by the backend
-the first time it starts (`spring.jpa.hibernate.ddl-auto=update`).
+1. Create a project at [supabase.com](https://supabase.com) and note the
+   database password you set.
+2. Open **Connect** in the project and choose **Session pooler**. It works on
+   IPv4 networks, unlike the direct connection. From it you need the host, the
+   port (`5432`) and the user (`postgres.<project-ref>`).
+3. Build the JDBC URL from those values:
 
-```sql
-CREATE DATABASE jeeps_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
+   ```
+   jdbc:postgresql://<pooler-host>:5432/postgres?sslmode=require
+   ```
+
+You don't create any tables yourself. The backend creates them the first time
+it starts (`spring.jpa.hibernate.ddl-auto=update`).
+
+Recommended once the tables exist: in **Table Editor**, enable Row Level
+Security on `users`, `routes`, `reviews` and `favorites` without adding
+policies. This blocks access through Supabase's public Data API. The backend
+connects as the table owner, so it is not affected.
 
 ### 2. Backend
 
@@ -70,12 +83,14 @@ CREATE DATABASE jeeps_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
    In `application-dev.properties` set:
 
-   - `DB_USERNAME` and `DB_PASSWORD`: your MySQL login.
+   - `DB_URL`: the JDBC URL from step 1.
+   - `DB_USERNAME`: the session pooler user, `postgres.<project-ref>`.
+   - `DB_PASSWORD`: your Supabase database password.
    - `JWT_SECRET`: a long random string, at least 32 characters. For example,
      generate one with `openssl rand -base64 48`.
 
    `application-dev.properties` is git-ignored. Never commit it. Instead of the
-   file, you can also set `DB_USERNAME`, `DB_PASSWORD` and `JWT_SECRET` as
+   file, you can also set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `JWT_SECRET` as
    environment variables.
 
 2. **Run the backend with the `dev` profile** from the `backend/` folder:
@@ -119,12 +134,9 @@ after the backend has started once, so the tables exist:
 > before inserting the routes again. Do not run it on a database whose data
 > you want to keep.
 
-```bash
-mysql -u root -p --default-character-set=utf8mb4 jeeps_db < backend/src/main/resources/data.sql.backup
-```
-
-Or open the file in MySQL Workbench and run it against `jeeps_db`. Use UTF-8:
-fares contain the `₱` character.
+To load it, open the Supabase **SQL Editor**, paste the whole contents of
+`data.sql.backup`, and click **Run**. It inserts 53 routes. Fares contain the
+`₱` character, so copy the file as UTF-8 (any normal editor does).
 
 ### 4. Frontend
 
