@@ -4,11 +4,16 @@ import com.jeeps.backend.dto.ProfileResponse;
 import com.jeeps.backend.dto.UpdateProfileRequest;
 import com.jeeps.backend.service.UserService;
 import jakarta.validation.Valid;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.HashMap;
 import java.util.Map;
 
 @RestController
@@ -22,71 +27,25 @@ public class UserController {
         this.userService = userService;
     }
 
-    /**
-     * GET /api/user/profile - Get current user's profile
-     */
     @GetMapping("/profile")
-    public ResponseEntity<?> getProfile(Authentication authentication) {
-        try {
-            String email = authentication.getName(); // Email from JWT
-            ProfileResponse profile = userService.getProfile(email);
-            return ResponseEntity.ok(profile);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
-        }
+    public ProfileResponse getProfile(Authentication authentication) {
+        return userService.getProfile(authentication.getName());
     }
 
-    /**
-     * PUT /api/user/profile - Update current user's profile
-     */
     @PutMapping("/profile")
-    public ResponseEntity<?> updateProfile(
-            @Valid @RequestBody UpdateProfileRequest request,
-            Authentication authentication) {
-        try {
-            String email = authentication.getName(); // Email from JWT
-            ProfileResponse updatedProfile = userService.updateProfile(email, request);
-            return ResponseEntity.ok(updatedProfile);
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
-        }
+    public ProfileResponse updateProfile(@Valid @RequestBody UpdateProfileRequest request, Authentication authentication) {
+        return userService.updateProfile(authentication.getName(), request);
     }
 
-    /**
-     * DELETE /api/user/account - Deactivate user account
-     */
     @DeleteMapping("/account")
-    public ResponseEntity<?> deactivateAccount(Authentication authentication) {
-        try {
-            String email = authentication.getName(); // Email from JWT
-            userService.deactivateAccount(email);
-
-            Map<String, String> response = new HashMap<>();
-            response.put("message", "Account deactivated successfully");
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
-        }
+    public Map<String, String> deactivateAccount(Authentication authentication) {
+        userService.deactivateAccount(authentication.getName());
+        return Map.of("message", "Account deactivated successfully");
     }
 
-    /**
-     * POST /api/user/logout - Logout (client-side token removal)
-     * Note: With JWT, logout is typically handled on the client side by removing the token.
-     * This endpoint is optional and just returns a success message.
-     */
+    /** The client removes its token; the server keeps no sessions. */
     @PostMapping("/logout")
-    public ResponseEntity<?> logout() {
-        Map<String, String> response = new HashMap<>();
-        response.put("message", "Logged out successfully");
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * Helper method to create error response
-     */
-    private Map<String, String> createErrorResponse(String message) {
-        Map<String, String> error = new HashMap<>();
-        error.put("error", message);
-        return error;
+    public Map<String, String> logout() {
+        return Map.of("message", "Logged out successfully");
     }
 }

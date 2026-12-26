@@ -6,12 +6,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
-    List<Favorite> findByUserOrderByCreatedAtDesc(User user);
-    Optional<Favorite> findByUserAndRouteCode(User user, String routeCode);
+    List<Favorite> findByUserOrderByCreatedAtDescIdDesc(User user);
     boolean existsByUserAndRouteCode(User user, String routeCode);
-    void deleteByUserAndRouteCode(User user, String routeCode);
+    long deleteByUserAndRouteCode(User user, String routeCode);
 }

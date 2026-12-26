@@ -2,14 +2,23 @@ package com.jeeps.backend.service;
 
 import com.jeeps.backend.dto.ProfileResponse;
 import com.jeeps.backend.dto.UpdateProfileRequest;
+import com.jeeps.backend.exception.ApiException;
 import com.jeeps.backend.model.User;
 import com.jeeps.backend.repository.UserRepository;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
+
 @Service
 public class UserService {
+
+    private static final Set<String> EMAIL_CONSTRAINTS = Set.of("users_email_lower_key", "uk6dotkott2kjsp8vw4d0m25fb7");
+    private static final String EMAIL_EXISTS = "Email already exists";
+    private static final String USERNAME_EXISTS = "Username already exists";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -19,83 +28,81 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    /**
-     * Get user profile by email (from JWT token)
-     */
-    public ProfileResponse getProfile(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        return mapToProfileResponse(user);
+    /** @param email from the token */
+    public User findUser(String email) {
+        return userRepository.findByEmail(Emails.normalize(email))
+                .orElseThrow(() -> ApiException.notFound("User not found"));
     }
 
-    /**
-     * Update user profile
-     */
     @Transactional
-    public ProfileResponse updateProfile(String currentUserEmail, UpdateProfileRequest request) {
-        User user = userRepository.findByEmail(currentUserEmail)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+    public User createUser(String username, String email, String password) {
+        String normalEmail = Emails.normalize(email);
+        if (userRepository.existsByEmail(normalEmail)) throw ApiException.badRequest(EMAIL_EXISTS);
+        if (userRepository.existsByUsername(username)) throw ApiException.badRequest(USERNAME_EXISTS);
 
-        // Update username if provided and different
-        if (request.getUsername() != null && !request.getUsername().isEmpty()) {
-            if (!request.getUsername().equals(user.getUsername())) {
-                // Check if new username is already taken
-                if (userRepository.existsByUsername(request.getUsername())) {
-                    throw new RuntimeException("Username already taken");
-                }
-                user.setUsername(request.getUsername());
-            }
-        }
-
-        // Update email if provided and different
-        if (request.getEmail() != null && !request.getEmail().isEmpty()) {
-            if (!request.getEmail().equals(user.getEmail())) {
-                // Check if new email is already taken
-                if (userRepository.existsByEmail(request.getEmail())) {
-                    throw new RuntimeException("Email already taken");
-                }
-                user.setEmail(request.getEmail());
-            }
-        }
-
-        // Update password if both current and new password are provided
-        if (request.getCurrentPassword() != null && request.getNewPassword() != null) {
-            // Verify current password
-            if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-                throw new RuntimeException("Current password is incorrect");
-            }
-            // Set new password
-            user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-        }
-
-        User updatedUser = userRepository.save(user);
-        return mapToProfileResponse(updatedUser);
+        User user = new User();
+        user.setUsername(username);
+        user.setEmail(normalEmail);
+        user.setPassword(encode(password));
+        user.setIsActive(true);
+        return save(user);
     }
 
-    /**
-     * Deactivate user account (soft delete)
-     */
+    public ProfileResponse getProfile(String email) {
+        return toProfile(findUser(email));
+    }
+
+    @Transactional
+    public ProfileResponse updateProfile(String currentEmail, UpdateProfileRequest request) {
+        User user = findUser(currentEmail);
+
+        String username = request.getUsername();
+        if (username != null && !username.isEmpty() && !username.equals(user.getUsername())) {
+            if (userRepository.existsByUsername(username)) throw ApiException.badRequest(USERNAME_EXISTS);
+            user.setUsername(username);
+        }
+
+        String email = Emails.normalize(request.getEmail());
+        if (email != null && !email.isEmpty() && !email.equals(user.getEmail())) {
+            if (userRepository.existsByEmail(email)) throw ApiException.badRequest(EMAIL_EXISTS);
+            user.setEmail(email);
+        }
+
+        if (request.getCurrentPassword() != null && request.getNewPassword() != null) {
+            if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+                throw ApiException.badRequest("Current password is incorrect");
+            }
+            user.setPassword(encode(request.getNewPassword()));
+        }
+        return toProfile(save(user));
+    }
+
+    /** The account stays in the database, with its favorites and reviews. */
     @Transactional
     public void deactivateAccount(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        user.setIsActive(false);
-        userRepository.save(user);
+        findUser(email).setIsActive(false);
     }
 
-    /**
-     * Helper method to map User entity to ProfileResponse DTO
-     */
-    private ProfileResponse mapToProfileResponse(User user) {
-        return new ProfileResponse(
-                user.getId(),
-                user.getUsername(),
-                user.getEmail(),
-                user.getIsActive(),
-                user.getCreatedAt(),
-                user.getUpdatedAt()
-        );
+    /** Two requests at the same moment can both pass the checks above; then the database refuses the second one. */
+    private User save(User user) {
+        try {
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            String constraint = e.getCause() instanceof ConstraintViolationException c ? c.getConstraintName() : null;
+            throw ApiException.badRequest(EMAIL_CONSTRAINTS.contains(String.valueOf(constraint)) ? EMAIL_EXISTS : USERNAME_EXISTS);
+        }
+    }
+
+    private String encode(String password) {
+        try {
+            return passwordEncoder.encode(password);
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest("Password is too long"); // BCrypt uses at most 72 bytes
+        }
+    }
+
+    private static ProfileResponse toProfile(User user) {
+        return new ProfileResponse(user.getId(), user.getUsername(), user.getEmail(), user.getIsActive(),
+                user.getCreatedAt(), user.getUpdatedAt());
     }
 }

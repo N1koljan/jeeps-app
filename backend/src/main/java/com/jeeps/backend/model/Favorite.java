@@ -28,17 +28,9 @@ public class Favorite {
     @Column(name = "route_code", nullable = false, length = 20)
     private String routeCode;
 
+    /** Required by the table. Responses use the current name from the route instead. */
     @Column(name = "route_name", nullable = false, length = 200)
     private String routeName;
-
-    @Column(length = 50)
-    private String area;
-
-    @Column(name = "base_fare", length = 20)
-    private String baseFare;
-
-    @Column(length = 20)
-    private String distance;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

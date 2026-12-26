@@ -1,16 +1,6 @@
 package com.jeeps.backend.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.NotBlank;
 
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
-public class AddFavoriteRequest {
-    private String routeCode;
-    private String routeName;
-    private String area;
-    private String baseFare;
-    private String distance;
+public record AddFavoriteRequest(@NotBlank(message = "Route code is required") String routeCode) {
 }

@@ -1,12 +1,19 @@
 package com.jeeps.backend.controller;
 
+import com.jeeps.backend.dto.AddFavoriteRequest;
 import com.jeeps.backend.dto.FavoriteResponse;
 import com.jeeps.backend.service.FavoriteService;
-import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -21,87 +28,24 @@ public class FavoriteController {
         this.favoriteService = favoriteService;
     }
 
-    /**
-     * GET /api/favorites - Get all user's favorites
-     */
     @GetMapping
-    public ResponseEntity<?> getFavorites(Authentication authentication) {
-        try {
-            String email = authentication.getName();
-            List<FavoriteResponse> favorites = favoriteService.getUserFavorites(email);
-            return ResponseEntity.ok(favorites);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
-        }
+    public List<FavoriteResponse> getFavorites(Authentication authentication) {
+        return favoriteService.getUserFavorites(authentication.getName());
     }
 
-    /**
-     * POST /api/favorites - Add a route to favorites
-     */
     @PostMapping
-    public ResponseEntity<?> addFavorite(
-            @RequestBody Map<String, String> request,
-            Authentication authentication) {
-        try {
-            String email = authentication.getName();
-            String routeCode = request.get("routeCode");
-            String routeName = request.get("routeName");
-            String area = request.get("area");
-            String baseFare = request.get("baseFare");
-            String distance = request.get("distance");
-
-            FavoriteResponse favorite = favoriteService.addFavorite(
-                    email, routeCode, routeName, area, baseFare, distance);
-            return ResponseEntity.ok(favorite);
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
-        }
+    public FavoriteResponse addFavorite(@Valid @RequestBody AddFavoriteRequest request, Authentication authentication) {
+        return favoriteService.addFavorite(authentication.getName(), request.routeCode());
     }
 
-    /**
-     * DELETE /api/favorites/{routeCode} - Remove a route from favorites
-     */
     @DeleteMapping("/{routeCode}")
-    public ResponseEntity<?> removeFavorite(
-            @PathVariable String routeCode,
-            Authentication authentication) {
-        try {
-            String email = authentication.getName();
-            favoriteService.removeFavorite(email, routeCode);
-
-            Map<String, String> response = new HashMap<>();
-            response.put("message", "Removed from favorites successfully");
-            return ResponseEntity.ok(response);
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
-        }
+    public Map<String, String> removeFavorite(@PathVariable String routeCode, Authentication authentication) {
+        favoriteService.removeFavorite(authentication.getName(), routeCode);
+        return Map.of("message", "Removed from favorites successfully");
     }
 
-    /**
-     * GET /api/favorites/check/{routeCode} - Check if a route is favorited
-     */
     @GetMapping("/check/{routeCode}")
-    public ResponseEntity<?> checkFavorite(
-            @PathVariable String routeCode,
-            Authentication authentication) {
-        try {
-            String email = authentication.getName();
-            boolean isFavorited = favoriteService.isFavorited(email, routeCode);
-
-            Map<String, Boolean> response = new HashMap<>();
-            response.put("isFavorited", isFavorited);
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
-        }
-    }
-
-    /**
-     * Helper method to create error response
-     */
-    private Map<String, String> createErrorResponse(String message) {
-        Map<String, String> error = new HashMap<>();
-        error.put("error", message);
-        return error;
+    public Map<String, Boolean> checkFavorite(@PathVariable String routeCode, Authentication authentication) {
+        return Map.of("isFavorited", favoriteService.isFavorited(authentication.getName(), routeCode));
     }
 }

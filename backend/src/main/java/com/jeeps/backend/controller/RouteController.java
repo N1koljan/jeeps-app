@@ -1,84 +1,68 @@
 package com.jeeps.backend.controller;
 
-import com.jeeps.backend.dto.RouteResponse;
+import com.jeeps.backend.dto.DirectRidesResponse;
+import com.jeeps.backend.dto.RouteDetail;
 import com.jeeps.backend.dto.RouteSuggestion;
+import com.jeeps.backend.dto.RouteSummary;
+import com.jeeps.backend.exception.ApiException;
+import com.jeeps.backend.service.DirectRideService;
 import com.jeeps.backend.service.RouteService;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/routes")
 @CrossOrigin(origins = "http://localhost:5173")
 public class RouteController {
 
+    static final int MAX_QUERY_LENGTH = 100;
+
     private final RouteService routeService;
+    private final DirectRideService directRideService;
 
-    public RouteController(RouteService routeService) {
+    public RouteController(RouteService routeService, DirectRideService directRideService) {
         this.routeService = routeService;
+        this.directRideService = directRideService;
     }
 
-    /**
-     * GET /api/routes - Get all routes
-     */
     @GetMapping
-    public ResponseEntity<?> getAllRoutes() {
-        try {
-            List<RouteResponse> routes = routeService.getAllRoutes();
-            return ResponseEntity.ok(routes);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
-        }
+    public List<RouteSummary> getAllRoutes() {
+        return routeService.getAllRoutes();
     }
 
-    /**
-     * GET /api/routes/search?query=keyword - Search routes
-     */
+    @GetMapping("/popular")
+    public List<RouteSummary> getPopularRoutes() {
+        return routeService.getPopularRoutes();
+    }
+
     @GetMapping("/search")
-    public ResponseEntity<?> searchRoutes(@RequestParam String query) {
-        try {
-            List<RouteResponse> routes = routeService.searchRoutes(query);
-            return ResponseEntity.ok(routes);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
-        }
+    public List<RouteSummary> searchRoutes(@RequestParam String query) {
+        return routeService.searchRoutes(checkLength(query));
     }
 
-    /**
-     * GET /api/routes/suggestions?query=keyword - Get autocomplete suggestions
-     */
     @GetMapping("/suggestions")
-    public ResponseEntity<?> getSuggestions(@RequestParam String query) {
-        try {
-            List<RouteSuggestion> suggestions = routeService.getSuggestions(query);
-            return ResponseEntity.ok(suggestions);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(createErrorResponse(e.getMessage()));
-        }
+    public List<RouteSuggestion> getSuggestions(@RequestParam String query) {
+        return routeService.getSuggestions(checkLength(query));
     }
 
-    /**
-     * GET /api/routes/{code} - Get route by code
-     */
+    @GetMapping("/direct")
+    public DirectRidesResponse findDirectRides(@RequestParam String from, @RequestParam String to) {
+        return directRideService.find(checkLength(from), checkLength(to));
+    }
+
     @GetMapping("/{code}")
-    public ResponseEntity<?> getRouteByCode(@PathVariable String code) {
-        try {
-            RouteResponse route = routeService.getRouteByCode(code);
-            return ResponseEntity.ok(route);
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
+    public RouteDetail getRoute(@PathVariable String code) {
+        return routeService.getRoute(code);
     }
 
-    /**
-     * Helper method to create error response
-     */
-    private Map<String, String> createErrorResponse(String message) {
-        Map<String, String> error = new HashMap<>();
-        error.put("error", message);
-        return error;
+    static String checkLength(String text) {
+        if (text.length() > MAX_QUERY_LENGTH) throw ApiException.badRequest("Use at most " + MAX_QUERY_LENGTH + " characters");
+        return text;
     }
 }

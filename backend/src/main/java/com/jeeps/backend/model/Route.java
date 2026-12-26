@@ -1,15 +1,20 @@
 package com.jeeps.backend.model;
 
-import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.Getter;
 
+/**
+ * A jeepney route. Written only by migrations. The old columns base_fare, distance, stops, total_stops and rating
+ * are left out on purpose: they have no source and are no longer used.
+ */
 @Entity
 @Table(name = "routes")
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
+@Getter
 public class Route {
 
     @Id
@@ -25,24 +30,19 @@ public class Route {
     @Column(length = 50)
     private String area;
 
-    @Column(name = "base_fare", length = 20)
-    private String baseFare;
-
-    @Column(length = 20)
-    private String distance;
-
+    /** Unverified. */
     @Column(name = "travel_time", length = 50)
     private String travelTime;
 
+    /** Unverified. */
     @Column(length = 50)
     private String schedule;
 
-    @Column(name = "total_stops")
-    private Integer totalStops;
+    /** traditional or modern; decides the fare rate */
+    @Column(name = "vehicle_type", nullable = false, columnDefinition = "text")
+    private String vehicleType;
 
-    @Column(columnDefinition = "TEXT")
-    private String stops; // Store as JSON string or comma-separated
-
-    @Column(name = "rating")
-    private Double rating = 5.0;
+    /** Position in the popular list, or null. */
+    @Column(name = "featured_order")
+    private Integer featuredOrder;
 }
