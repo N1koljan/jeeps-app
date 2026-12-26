@@ -79,7 +79,7 @@ Direct rides:
 | Step | Status |
 | --- | --- |
 | 1. Plan | Approved |
-| 2. Import route data (files only) | In progress |
+| 2. Import route data (files only) | Built, waiting for review. See docs/route-data-report.md |
 | 3. Backend | Not started. Stop before running migrations on Supabase |
 | 4. Frontend | Not started |
 | 5. Check | Not started |
