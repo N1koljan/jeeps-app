@@ -79,7 +79,17 @@ Direct rides:
 | Step | Status |
 | --- | --- |
 | 1. Plan | Approved |
-| 2. Import route data (files only) | Built, waiting for review. See docs/route-data-report.md |
-| 3. Backend | Not started. Stop before running migrations on Supabase |
+| 2. Import route data (files only) | Done after user review. No route is verified |
+| 3. Backend | In progress. Stop before running migrations on Supabase |
 | 4. Frontend | Not started |
 | 5. Check | Not started |
+
+## Changes after the Step 2 review
+- OSM usernames are removed from the raw files.
+- 04H and 04I use the OSM relations coded 04D as return trips. The real 04D stays out.
+- MI05-B stays separate. MI-05A keeps its legacy stops.
+- `route_stops` also has `match_method` (`osm_member`, `inferred_from_path`, `name_match`, `legacy`) and `street_name`.
+- Search also covers street names and route terminals. A terminal match respects direction: board at the start, get off at the end.
+- Exact matches are preferred within each direction, so 10H and 10M are still found from "SM City Cebu" through "SM City Cebu PUJ Terminal".
+- "Colon" must not match "Colonnade": partial matches work on whole words.
+- 10H and 10M between SM City and CIT-U are fixed test cases. If one fails because of the route data, stop and ask.
