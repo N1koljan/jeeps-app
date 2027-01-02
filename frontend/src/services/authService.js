@@ -1,54 +1,14 @@
-import api from './api';
+import api from "./api";
+import { saveSession } from "./session";
 
 export const authService = {
+  // Creates the account only. The user signs in afterwards.
   signUp: async (username, email, password) => {
-    const response = await api.post('/auth/signup', {
-      username,
-      email,
-      password,
-    });
-
-    if (response.data.token) {
-      localStorage.setItem('token', response.data.token);
-      localStorage.setItem('user', JSON.stringify({
-        id: response.data.id,
-        username: response.data.username,
-        email: response.data.email,
-      }));
-    }
-
-    return response.data;
+    await api.post("/auth/signup", { username, email, password });
   },
 
   signIn: async (email, password) => {
-    const response = await api.post('/auth/signin', {
-      email,
-      password,
-    });
-
-    if (response.data.token) {
-      localStorage.setItem('token', response.data.token);
-      localStorage.setItem('user', JSON.stringify({
-        id: response.data.id,
-        username: response.data.username,
-        email: response.data.email,
-      }));
-    }
-
-    return response.data;
-  },
-
-  logout: () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-  },
-
-  getCurrentUser: () => {
-    const userStr = localStorage.getItem('user');
-    return userStr ? JSON.parse(userStr) : null;
-  },
-
-  getToken: () => {
-    return localStorage.getItem('token');
+    const { data } = await api.post("/auth/signin", { email, password });
+    saveSession(data);
   },
 };

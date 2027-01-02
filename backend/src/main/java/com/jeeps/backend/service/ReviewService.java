@@ -1,92 +1,90 @@
 package com.jeeps.backend.service;
 
+import com.jeeps.backend.dto.RatingResponse;
 import com.jeeps.backend.dto.ReviewRequestDTO;
+import com.jeeps.backend.dto.ReviewResponseDTO;
 import com.jeeps.backend.dto.UpdateReviewRequestDTO;
+import com.jeeps.backend.exception.ApiException;
 import com.jeeps.backend.model.Review;
 import com.jeeps.backend.model.Route;
+import com.jeeps.backend.model.User;
 import com.jeeps.backend.repository.ReviewRepository;
-import com.jeeps.backend.repository.RouteRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Service
-@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class ReviewService {
 
+    private static final String ALREADY_REVIEWED = "You have already reviewed this route";
+
     private final ReviewRepository reviewRepository;
-    private final RouteRepository routeRepository;
+    private final RouteService routeService;
+    private final UserService userService;
 
-    public List<Review> getRouteReviews(String routeCode) {
-        return reviewRepository.findByRouteCodeOrderByCreatedAtDesc(routeCode);
+    public ReviewService(ReviewRepository reviewRepository, RouteService routeService, UserService userService) {
+        this.reviewRepository = reviewRepository;
+        this.routeService = routeService;
+        this.userService = userService;
     }
 
-    @Transactional(readOnly = true)
-    public List<Review> getUserReviews(Long userId) {
-        // This query already has LEFT JOIN FETCH r.route, so it should load the route
-        return reviewRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    public List<ReviewResponseDTO> getRouteReviews(String routeCode) {
+        return reviewRepository.findByRouteCodeOrderByCreatedAtDesc(routeCode).stream().map(ReviewService::toResponse).toList();
     }
 
-    public Map<String, Object> getRouteRating(String routeCode) {
-        Double averageRating = reviewRepository.calculateAverageRating(routeCode);
-        Long totalReviews = reviewRepository.countByRouteCode(routeCode);
+    public List<ReviewResponseDTO> getUserReviews(Long userId) {
+        return reviewRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(ReviewService::toResponse).toList();
+    }
 
-        Map<String, Object> result = new HashMap<>();
-        result.put("averageRating", averageRating != null ? averageRating : 0.0);
-        result.put("totalReviews", totalReviews != null ? totalReviews : 0L);
-
-        return result;
+    public RatingResponse getRouteRating(String routeCode) {
+        return reviewRepository.summarizeRatings(List.of(routeCode)).stream().findFirst()
+                .map(r -> new RatingResponse(true, r.getAverage(), r.getTotal()))
+                .orElse(new RatingResponse(true, null, 0));
     }
 
     @Transactional
-    public Review addReview(ReviewRequestDTO reviewDTO, Long userId, String userName) {
-        // Check if user has already reviewed this route
-        if (reviewRepository.existsByRouteCodeAndUserId(reviewDTO.getRouteCode(), userId)) {
-            throw new IllegalStateException("You have already reviewed this route");
-        }
-
-        // Verify route exists
-        Route route = routeRepository.findByRouteCode(reviewDTO.getRouteCode())
-                .orElseThrow(() -> new IllegalArgumentException("Route not found"));
+    public ReviewResponseDTO addReview(ReviewRequestDTO request, Long userId) {
+        User user = userService.findUser(userId);
+        Route route = routeService.findRoute(request.getRouteCode());
+        if (reviewRepository.existsByRouteCodeAndUserId(route.getRouteCode(), user.getId())) throw ApiException.badRequest(ALREADY_REVIEWED);
 
         Review review = new Review();
-        review.setRouteCode(reviewDTO.getRouteCode());
-        review.setUserId(userId);
-        review.setUserName(userName);
-        review.setRating(reviewDTO.getRating());
-        review.setComment(reviewDTO.getComment());
-
-        return reviewRepository.save(review);
+        review.setRouteCode(route.getRouteCode());
+        review.setUserId(user.getId());
+        review.setUserName(user.getUsername());
+        review.setRating(request.getRating());
+        review.setComment(request.getComment());
+        try {
+            return new ReviewResponseDTO(reviewRepository.saveAndFlush(review), route.getRouteName());
+        } catch (DataIntegrityViolationException e) {
+            throw ApiException.badRequest(ALREADY_REVIEWED); // sent twice at the same moment
+        }
     }
 
     @Transactional
-    public Review updateReview(Long reviewId, UpdateReviewRequestDTO reviewDTO, Long userId) {
-        Review review = reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new IllegalArgumentException("Review not found"));
-
-        if (!review.getUserId().equals(userId)) {
-            throw new SecurityException("You can only update your own reviews");
-        }
-
-        review.setRating(reviewDTO.getRating());
-        review.setComment(reviewDTO.getComment());
-
-        return reviewRepository.save(review);
+    public ReviewResponseDTO updateReview(Long reviewId, UpdateReviewRequestDTO request, Long userId) {
+        Review review = findOwnReview(reviewId, userId, "You can only update your own reviews");
+        review.setRating(request.getRating());
+        review.setComment(request.getComment());
+        return toResponse(reviewRepository.saveAndFlush(review));
     }
 
     @Transactional
     public void deleteReview(Long reviewId, Long userId) {
-        Review review = reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new IllegalArgumentException("Review not found"));
+        reviewRepository.delete(findOwnReview(reviewId, userId, "You can only delete your own reviews"));
+    }
 
-        if (!review.getUserId().equals(userId)) {
-            throw new SecurityException("You can only delete your own reviews");
-        }
+    private Review findOwnReview(Long reviewId, Long userId, String notYours) {
+        Review review = reviewRepository.findById(reviewId).orElseThrow(() -> ApiException.notFound("Review not found"));
+        if (!review.getUserId().equals(userId)) throw ApiException.forbidden(notYours);
+        return review;
+    }
 
-        reviewRepository.delete(review);
+    private static ReviewResponseDTO toResponse(Review review) {
+        return new ReviewResponseDTO(review, review.getRoute().getRouteName());
     }
 }

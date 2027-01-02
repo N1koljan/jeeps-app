@@ -1,58 +1,29 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { MdLocationOn, MdMyLocation, MdStar, MdSwapVert, MdDelete } from "react-icons/md";
-import Navbar from "../components/layout/Navbar";
-import { getAllRoutes } from "../services/routesApi";
+import { MdLocationOn, MdMyLocation, MdSwapVert, MdDelete } from "react-icons/md";
+import PageLayout from "../components/layout/PageLayout";
+import { ErrorMessage, Loading } from "../components/common/Feedback";
+import PlaceInput from "../components/routes/PlaceInput";
+import RouteGrid from "../components/routes/RouteGrid";
+import { useApiData } from "../hooks/useApiData";
+import { getPopularRoutes } from "../services/routesApi";
+
+const readRecentSearches = () => {
+  try {
+    const searches = JSON.parse(localStorage.getItem("recentSearches"));
+    return Array.isArray(searches) ? searches : [];
+  } catch {
+    return [];
+  }
+};
 
 const DashboardPage = () => {
   const navigate = useNavigate();
   const [currentLocation, setCurrentLocation] = useState("");
   const [destination, setDestination] = useState("");
-  const [allRoutes, setAllRoutes] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [recentSearches, setRecentSearches] = useState([]);
-
-  // Sample popular routes data
-  const popularRoutes = [
-    { id: 1, code: "01K", route: "Urgello - Parkmall", distance: "8.5 km", fare: "₱13", rating: 5.0 },
-    { id: 2, code: "03B", route: "Mabolo - Carbon", distance: "7.2 km", fare: "₱13", rating: 5.0 },
-    { id: 3, code: "04L", route: "Lahug, Plaza Housing - Ayala", distance: "6.8 km", fare: "₱13", rating: 5.0 },
-    { id: 4, code: "06H", route: "Guadalupe - SM", distance: "5.4 km", fare: "₱13", rating: 5.0 },
-    { id: 5, code: "10H", route: "Bulacao - SM", distance: "11.5 km", fare: "₱15", rating: 5.0 },
-    { id: 6, code: "12L", route: "Labangon - Ayala", distance: "9.3 km", fare: "₱15", rating: 5.0 },
-    { id: 7, code: "13B", route: "Talamban - Carbon", distance: "14.2 km", fare: "₱18", rating: 5.0 },
-    { id: 8, code: "20A", route: "Mandaue - Ayala", distance: "10.1 km", fare: "₱15", rating: 5.0 },
-    { id: 9, code: "22D", route: "Mandaue - Cathedral", distance: "8.7 km", fare: "₱15", rating: 5.0 },
-    { id: 10, code: "22I", route: "Mandaue - Gaisano Country Mall", distance: "9.6 km", fare: "₱15", rating: 5.0 },
-    { id: 11, code: "62B", route: "Pit-os - Carbon", distance: "13.8 km", fare: "₱18", rating: 5.0 },
-    { id: 12, code: "MI-02B", route: "Mandaue - Parkmall", distance: "7.9 km", fare: "₱15", rating: 5.0 },
-  ];
-
-  // Load recent searches from localStorage on mount
-  useEffect(() => {
-    const fetchRoutes = async () => {
-      try {
-        const routes = await getAllRoutes();
-        setAllRoutes(routes);
-      } catch (error) {
-        console.error("Error fetching routes:", error);
-      }
-    };
-    fetchRoutes();
-    loadRecentSearches();
-  }, []);
-
-  // Load recent searches from localStorage
-  const loadRecentSearches = () => {
-    try {
-      const saved = localStorage.getItem('recentSearches');
-      if (saved) {
-        setRecentSearches(JSON.parse(saved));
-      }
-    } catch (error) {
-      console.error('Error loading recent searches:', error);
-    }
-  };
+  const [formError, setFormError] = useState("");
+  const [recentSearches, setRecentSearches] = useState(readRecentSearches);
+  const popularRoutes = useApiData(getPopularRoutes, "popular");
 
   // Save a new search to localStorage
   const saveRecentSearch = (from, to) => {
@@ -64,9 +35,7 @@ const DashboardPage = () => {
         timestamp: new Date().toISOString()
       };
 
-      // Get existing searches
-      const saved = localStorage.getItem('recentSearches');
-      let searches = saved ? JSON.parse(saved) : [];
+      let searches = readRecentSearches();
 
       // Remove duplicate if exists
       searches = searches.filter(s =>
@@ -105,29 +74,21 @@ const DashboardPage = () => {
     }
   };
 
+  const showRides = (from, to) =>
+    navigate(`/route-suggestions?${new URLSearchParams({ from, to })}`);
+
   const handleFindRoutes = (e) => {
     e.preventDefault();
+    const from = currentLocation.trim();
+    const to = destination.trim();
 
-    if (!currentLocation.trim() || !destination.trim()) {
-      alert("Please enter both current location and destination");
+    if (!from || !to) {
+      setFormError("Please enter both current location and destination");
       return;
     }
 
-    // Save to recent searches
-    saveRecentSearch(currentLocation.trim(), destination.trim());
-
-    // Navigate to route suggestions page with query parameters
-    navigate(`/route-suggestions?from=${encodeURIComponent(currentLocation.trim())}&to=${encodeURIComponent(destination.trim())}`);
-  };
-
-  // Handle clicking on a recent search
-  const handleRecentSearchClick = (from, to) => {
-    setCurrentLocation(from);
-    setDestination(to);
-    // Auto-submit after a brief moment
-    setTimeout(() => {
-      navigate(`/route-suggestions?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
-    }, 100);
+    saveRecentSearch(from, to);
+    showRides(from, to);
   };
 
   const handleSwapLocations = () => {
@@ -138,10 +99,10 @@ const DashboardPage = () => {
   const handleUseMyLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        (position) => {
+        () => {
           alert("Location feature: This would use your GPS coordinates to find the nearest stop");
         },
-        (error) => {
+        () => {
           alert("Unable to get your location. Please enter manually.");
         }
       );
@@ -150,14 +111,8 @@ const DashboardPage = () => {
     }
   };
 
-  const handleRouteClick = (routeCode) => {
-    navigate(`/routes/${routeCode}`);
-  };
-
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Navbar />
-
+    <PageLayout>
       {/* Hero Section */}
       <div className="bg-gradient-to-br from-green-500 to-green-600 px-6 py-16 text-white">
         <div className="max-w-7xl mx-auto">
@@ -168,73 +123,60 @@ const DashboardPage = () => {
           </p>
 
           {/* Route Finder Card */}
-          <div className="bg-white rounded-2xl p-8 max-w-2xl mx-auto shadow-xl">
+          <div className="bg-white rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto shadow-xl">
             <h2 className="text-xl font-bold text-gray-900 mb-6">Find Your Route</h2>
 
             <form onSubmit={handleFindRoutes} className="flex flex-col gap-5">
-              <div className="flex flex-col gap-2">
-                <label htmlFor="current-location" className="text-sm font-semibold text-gray-700">
-                  Current Location
-                </label>
-                <div className="flex gap-3 items-start flex-col md:flex-row">
-                  <div className="relative flex items-center flex-1 w-full">
-                    <MdLocationOn className="absolute left-4 text-xl text-gray-400" />
-                    <input
-                      id="current-location"
-                      type="text"
-                      placeholder="e.g., SM City Cebu, Ayala Center"
-                      value={currentLocation}
-                      onChange={(e) => setCurrentLocation(e.target.value)}
-                      className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="flex items-center gap-2 px-4 py-3 bg-white border border-gray-300 rounded-lg text-gray-700 text-sm font-medium hover:bg-gray-50 hover:border-green-500 hover:text-green-600 transition-all whitespace-nowrap w-full md:w-auto justify-center"
-                    onClick={handleUseMyLocation}
-                    title="Use my location"
-                  >
-                    <MdMyLocation />
-                    Use My Location
-                  </button>
-                </div>
-              </div>
+              <PlaceInput
+                id="current-location"
+                label="Current Location"
+                placeholder="e.g., SM City Cebu, Ayala Center"
+                value={currentLocation}
+                onChange={setCurrentLocation}
+              >
+                <button
+                  type="button"
+                  className="flex items-center gap-2 px-4 py-3 bg-white border border-gray-300 rounded-lg text-gray-700 text-sm font-medium hover:bg-gray-50 hover:border-green-500 hover:text-green-600 transition-all whitespace-nowrap w-full md:w-auto justify-center"
+                  onClick={handleUseMyLocation}
+                  title="Use my location"
+                >
+                  <MdMyLocation />
+                  Use My Location
+                </button>
+              </PlaceInput>
 
               {/* Swap Button */}
               <div className="flex justify-center -my-2">
                 <button
                   type="button"
                   onClick={handleSwapLocations}
-                  className="p-2 bg-gray-100 rounded-full hover:bg-green-100 hover:text-green-600 transition-all"
+                  aria-label="Swap locations"
+                  className="p-2.5 bg-gray-100 rounded-full text-gray-700 hover:bg-green-100 hover:text-green-600 transition-all"
                   title="Swap locations"
                 >
                   <MdSwapVert className="text-2xl" />
                 </button>
               </div>
 
-              <div className="flex flex-col gap-2">
-                <label htmlFor="destination" className="text-sm font-semibold text-gray-700">
-                  Destination
-                </label>
-                <div className="relative flex items-center">
-                  <MdLocationOn className="absolute left-4 text-xl text-gray-400" />
-                  <input
-                    id="destination"
-                    type="text"
-                    placeholder="e.g., Carbon Market, Colon"
-                    value={destination}
-                    onChange={(e) => setDestination(e.target.value)}
-                    className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
-                  />
-                </div>
-              </div>
+              <PlaceInput
+                id="destination"
+                label="Destination"
+                placeholder="e.g., Carbon Market, Colon"
+                value={destination}
+                onChange={setDestination}
+              />
+
+              {formError && (
+                <p role="alert" className="text-sm text-red-600">
+                  {formError}
+                </p>
+              )}
 
               <button
                 type="submit"
-                disabled={loading}
-                className="w-full py-3.5 bg-green-600 text-white rounded-lg text-base font-semibold hover:bg-green-700 hover:-translate-y-0.5 transition-all shadow-md hover:shadow-lg mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3.5 bg-green-600 text-white rounded-lg text-base font-semibold hover:bg-green-700 hover:-translate-y-0.5 transition-all shadow-md hover:shadow-lg mt-2"
               >
-                {loading ? "Searching..." : "Find Routes"}
+                Find Routes
               </button>
             </form>
           </div>
@@ -275,12 +217,13 @@ const DashboardPage = () => {
                 {recentSearches.map((search) => (
                   <div
                     key={search.id}
-                    className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md hover:border-green-500 transition-all group"
+                    className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md hover:border-green-500 transition-all"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div
-                        className="flex-1 cursor-pointer"
-                        onClick={() => handleRecentSearchClick(search.from, search.to)}
+                      <button
+                        type="button"
+                        className="flex-1 min-w-0 text-left"
+                        onClick={() => showRides(search.from, search.to)}
                       >
                         <div className="flex items-center gap-2 text-sm mb-2">
                           <MdLocationOn className="text-green-600 flex-shrink-0" />
@@ -293,11 +236,11 @@ const DashboardPage = () => {
                         <p className="text-xs text-gray-400 mt-2">
                           {new Date(search.timestamp).toLocaleDateString()}
                         </p>
-                      </div>
+                      </button>
                       <button
                         onClick={() => deleteRecentSearch(search.id)}
-                        className="text-gray-400 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100"
-                        title="Delete search"
+                        className="p-2 text-gray-400 hover:text-red-600 transition-colors"
+                        aria-label={`Delete search from ${search.from} to ${search.to}`}
                       >
                         <MdDelete className="text-lg" />
                       </button>
@@ -316,45 +259,25 @@ const DashboardPage = () => {
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {popularRoutes.map((route) => (
-                <div
-                  key={route.id}
-                  onClick={() => handleRouteClick(route.code)}
-                  className="bg-white rounded-xl p-5 border border-gray-200 hover:-translate-y-1 hover:shadow-lg hover:border-green-500 transition-all cursor-pointer"
-                >
-                  <span className="inline-block bg-green-500 text-white px-4 py-1.5 rounded-full text-sm font-bold mb-3">
-                    {route.code}
-                  </span>
-                  <div className="flex flex-col gap-2">
-                    <h3 className="text-base font-bold text-gray-900">
-                      {route.route}
-                    </h3>
-                    <div className="flex items-center justify-between text-sm text-gray-600">
-                      <span className="flex items-center gap-1">
-                        📏 {route.distance}
-                      </span>
-                      <div className="flex items-center gap-1 text-yellow-500 font-semibold">
-                        <MdStar className="text-base" />
-                        <span>{route.rating}</span>
-                      </div>
-                    </div>
-                    <div className="flex justify-between items-center mt-3 pt-3 border-t border-gray-200">
-                      <span className="text-xs text-gray-600 font-medium">
-                        Regular
-                      </span>
-                      <span className="text-base font-bold text-green-600">
-                        {route.fare}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            {popularRoutes.loading && (
+              <Loading message="Loading popular routes..." />
+            )}
+            {popularRoutes.error && (
+              <ErrorMessage
+                message={popularRoutes.error.message}
+                onRetry={popularRoutes.reload}
+              />
+            )}
+            {popularRoutes.data?.length === 0 && (
+              <p className="text-center text-gray-500 py-8">
+                No popular routes yet
+              </p>
+            )}
+            {popularRoutes.data && <RouteGrid routes={popularRoutes.data} />}
           </section>
         </div>
       </div>
-    </div>
+    </PageLayout>
   );
 };
 

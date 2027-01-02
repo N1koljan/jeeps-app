@@ -22,22 +22,33 @@ jeeps-app/
 │   ├── pom.xml
 │   └── src/main/
 │       ├── java/com/jeeps/backend/
+│       │   ├── config/              Clock set to Philippine time
 │       │   ├── controller/          REST endpoints (/api/auth, /api/routes, ...)
 │       │   ├── dto/                 Request and response objects
-│       │   ├── model/               JPA entities: User, Route, Review, Favorite
+│       │   ├── exception/           One error format for the whole API
+│       │   ├── model/               JPA entities: User, Favorite, Review, Route,
+│       │   │                        RouteDirection, RouteStop, Stop, FareRate
 │       │   ├── repository/          Spring Data repositories
 │       │   ├── security/            JWT filter and Spring Security config
-│       │   └── service/             Business logic
+│       │   └── service/             Business logic: login, fares, place search, direct rides
 │       └── resources/
 │           ├── application.properties                  Shared config (no secrets)
 │           ├── application-dev.properties.example      Template for your local secrets
-│           └── data.sql.backup                         Route seed data
+│           └── db/migration/                           Flyway migrations: tables and route data
+├── data/                            Route data sources and generated route data
+├── docs/                            API contract (api.md), plans, route data report
+├── scripts/osm/                     Builds the route data from OpenStreetMap
 └── frontend/                        React + Vite app (port 5173)
     └── src/
-        ├── components/              Shared UI (Navbar)
-        ├── constants/apiConfig.js   Backend API base URL
+        ├── components/
+        │   ├── common/              Messages and the sign-in dialog
+        │   ├── layout/              Navbar, page header and page layout
+        │   └── routes/              Route cards, rides, stops, fares, map and reviews
+        ├── constants/               Backend API base URL and Google map links
+        ├── hooks/                   Loading data, the session and short messages
         ├── pages/                   One file per page
-        └── services/                API calls to the backend
+        ├── services/                API calls to the backend and the stored session
+        └── utils/                   Text for distances, fares, places and routes
 ```
 
 ## Prerequisites
@@ -64,11 +75,11 @@ Maven itself is not required: use the wrapper in `backend/`.
    jdbc:postgresql://<pooler-host>:5432/postgres?sslmode=require
    ```
 
-You don't create any tables yourself. The backend creates them the first time
-it starts (`spring.jpa.hibernate.ddl-auto=update`).
+You don't create any tables yourself. Flyway creates them, with the 53 routes,
+their stops and the fares, when the backend starts
+(see [Database migrations](#3-database-migrations)).
 
-Recommended once the tables exist: in **Table Editor**, enable Row Level
-Security on `users`, `routes`, `reviews` and `favorites` without adding
+The migrations also turn on Row Level Security for every table, without
 policies. This blocks access through Supabase's public Data API. The backend
 connects as the table owner, so it is not affected.
 
@@ -121,22 +132,39 @@ connects as the table owner, so it is not affected.
    Code: program argument `--spring.profiles.active=dev`).
 
 3. The API runs on `http://localhost:8080`. Check it with
-   `http://localhost:8080/api/routes` (returns `[]` until you load the seed data).
+   `http://localhost:8080/api/routes`. The endpoints are described in
+   [docs/api.md](docs/api.md).
 
-### 3. Seed data (optional)
+### 3. Database migrations
 
-`backend/src/main/resources/data.sql.backup` contains the jeepney routes. It is
-**not** loaded automatically (`spring.sql.init.mode=never`). Load it by hand
-after the backend has started once, so the tables exist:
+The tables and the route data are in `backend/src/main/resources/db/migration`.
+Flyway runs what is missing every time the backend starts, and never deletes
+users, favorites or reviews. A new, empty database needs no extra step.
 
-> **Warning:** the script starts with `DELETE FROM reviews;` and
-> `DELETE FROM routes;`. It **deletes all existing routes and all reviews**
-> before inserting the routes again. Do not run it on a database whose data
-> you want to keep.
+**Database from before Flyway (once):** make a backup, then start the backend
+one time with this command from `backend`. It records the old tables as version 1 and runs the
+later versions. Start normally after that.
 
-To load it, open the Supabase **SQL Editor**, paste the whole contents of
-`data.sql.backup`, and click **Run**. It inserts 53 routes. Fares contain the
-`₱` character, so copy the file as UTF-8 (any normal editor does).
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev" "-Dspring-boot.run.arguments=--spring.flyway.baseline-on-migrate=true"
+```
+
+If Flyway says the schema is not empty although you made no tables, use the same
+command once with `--spring.flyway.baseline-version=0` added after a space,
+inside the last quotes.
+
+Never edit a migration that has run. Add a new one instead.
+
+### Tests
+
+```bash
+cd backend
+./mvnw test
+```
+
+The tests start their own PostgreSQL 17 on your computer (downloaded by Maven)
+and never use your Supabase database. The route data scripts have their own
+tests: see [data/osm/README.md](data/osm/README.md).
 
 ### 4. Frontend
 
@@ -151,3 +179,12 @@ The app runs on `http://localhost:5173` and calls the backend at
 The backend only accepts browser requests from `http://localhost:5173` (CORS).
 
 To make a production build: `npm run build` (output in `frontend/dist/`).
+
+## Route data
+
+Stops, paths and distances come from OpenStreetMap:
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+No route has been checked on the road yet. See
+[docs/route-data-report.md](docs/route-data-report.md) for what is missing or doubtful.
+Fares are estimates.

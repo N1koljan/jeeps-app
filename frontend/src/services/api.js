@@ -1,24 +1,43 @@
-import axios from 'axios';
-
-const API_BASE_URL = 'http://localhost:8080/api';
+import axios from "axios";
+import { API_BASE_URL } from "../constants/apiConfig";
+import { endSession, getToken } from "./session";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
   },
 });
 
-// Add token to requests if it exists
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
+api.interceptors.request.use((config) => {
+  const token = getToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Every rejected call has a readable error.message, error.status and
+// error.signInRequired. A token the API no longer accepts ends the session.
+api.interceptors.response.use(
+  (response) => response,
   (error) => {
+    const status = error.response?.status;
+    const apiMessage = error.response?.data?.error;
+
+    // A 403 can also mean "not your review", which must not end the session.
+    error.signInRequired =
+      status === 401 || (status === 403 && apiMessage === "Please sign in");
+
+    if (error.signInRequired) {
+      const sentToken = error.config?.headers?.Authorization?.replace("Bearer ", "");
+      if (sentToken) endSession(sentToken);
+    }
+
+    error.status = status;
+    error.message = error.response
+      ? apiMessage || "Something went wrong. Please try again."
+      : "Could not reach the server. Check your connection and try again.";
     return Promise.reject(error);
   }
 );
